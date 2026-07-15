@@ -1,1 +1,67 @@
 Welcome to the btcpay-clink wiki!
+
+# BTCPay Server CLINK Plugin
+
+Accept **Bitcoin Lightning** payments on your [BTCPay Server](https://github.com/btcpayserver/btcpayserver) via the **[CLINK protocol](https://clinkme.dev)**. Customers pay with [ShockWallet](https://shockwallet.app), [ZEUS](https://zeusln.com), [Amethyst](https://amethyst.social), or any CLINK-compatible Lightning wallet. All communication flows over [Nostr](https://nostr.com) relays — no web server required for your Lightning node.
+
+## Quick Start
+
+1. **Install** the plugin — [Installation Guide](Installation)
+2. **Configure** your CLINK offer — [Configuration Guide](Configuration)
+3. **Receive payments** — customers see "Lightning (CLINK)" at checkout
+
+## Features
+
+- **CLINK Offer (noffer) based** Lightning payments via Nostr
+- **No web server required** — your Lightning node communicates through Nostr relays
+- **Client-side invoice generation** using the CLINK SDK
+- **QR code display** for easy mobile payment
+- **Payment polling** and automatic status updates
+- **Subscription auto-pay** via nDebit strings ([learn more](Subscription-Auto-Pay))
+- **Configurable** invoice timeout and poll interval
+- **Multiple relay support** for redundancy
+- **Admin configuration page** for store-level settings
+
+## Requirements
+
+| Requirement | Version |
+|-------------|---------|
+| [BTCPay Server](https://github.com/btcpayserver/btcpayserver) | v2.4.0+ |
+| .NET SDK | 10.0+ |
+| Node.js | 22+ (for Nostr bridge) |
+| CLINK-compatible wallet | ShockWallet, Lightning.Pub, ZEUS, or Amethyst |
+
+## Supported Wallets
+
+| Wallet | Platform | nOffer Support | nDebit Support |
+|--------|----------|----------------|----------------|
+| [ShockWallet](https://shockwallet.app) | Mobile + Browser Extension | ✅ | ✅ |
+| [ZEUS](https://zeusln.com) | Mobile | ✅ | ❌ |
+| [Amethyst](https://amethyst.social) | Mobile | ✅ | ❌ |
+| [Lightning.Pub](https://github.com/nickhazward/Lightning.Pub) | Self-hosted | ✅ | ❌ |
+
+## How It Works
+
+1. **Merchant** generates a CLINK Offer string (`noffer1...`) from their CLINK-compatible Lightning node
+2. **Customer** checks out and selects "Lightning (CLINK)" as payment method
+3. The plugin requests a BOLT11 Lightning invoice from the merchant's node over Nostr
+4. Customer scans the QR code and pays with any Lightning wallet
+5. Payment is confirmed via CLINK protocol receipt
+
+## Documentation
+
+| Page | Description |
+|------|-------------|
+| [Installation](Installation) | Install from release or build from source |
+| [Configuration](Configuration) | Store settings and options |
+| [Generating a nOffer](Generating-a-noffer) | Step-by-step wallet guides |
+| [How It Works](How-It-Works) | Technical architecture and Nostr flow |
+| [Subscription Auto-Pay](Subscription-Auto-Pay) | nDebit feature for recurring payments |
+| [Development](Development) | Build, debug, and test the plugin |
+| [API Reference](API-Reference) | HTTP endpoints and Nostr bridge protocol |
+| [Troubleshooting](Troubleshooting) | Common issues and solutions |
+| [Changelog](Changelog) | Version history |
+
+## License
+
+MIT
