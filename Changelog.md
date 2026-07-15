@@ -1,3 +1,19 @@
+# Changelog
+
+## v1.0.2
+
+### What's Changed
+
+- **Lightning setup accordion integration** — CLINK now appears as an accordion item in the **Custom** tab of the Lightning setup page (`/stores/{storeId}/lightning/BTC/setup`), alongside Core Lightning, Eclair, Phoenixd, and Lightning Charge. Shows the connection string format (`type=clink-noffer`) for easy reference.
+- **`FixedBtcRate` removed** — Removed the deprecated fixed BTC rate setting. BTCPay Server's rate engine handles fiat conversion; use that instead.
+- **Store nav active state fix** — The CLINK sidebar nav item now properly highlights only when on the CLINK configure page, instead of staying active on all pages.
+
+### Fixes
+
+- **CSP nonce compliance** — Inline scripts in plugin views were blocked by Content Security Policy. Added `_ViewImports.cshtml` with `@addTagHelper *, BTCPayServer.Abstractions` so the `CSPInlineScriptTagHelper` correctly adds nonces to inline `<script>` tags.
+- **`@section Scripts` → `@section PageFootContent`** — The configure view now uses the correct section name for the BTCPay Server layout.
+
+
 
 ## v1.0.1
 
