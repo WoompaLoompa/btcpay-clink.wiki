@@ -1,5 +1,4 @@
-# Changelog
-
+##
 ## v1.0.2
 
 ### What's Changed
@@ -14,7 +13,7 @@
 - **`@section Scripts` → `@section PageFootContent`** — The configure view now uses the correct section name for the BTCPay Server layout.
 
 
-
+##
 ## v1.0.1
 
 ### New Features
@@ -48,6 +47,7 @@
 - The checkout view behavior changed from client-side SDK integration to server-side invoice generation with nDebit injection for subscription invoices.
 - **Node.js 22+** is now required at runtime (for the Nostr bridge). v1.0.0 handled Nostr communication in-browser.
 
+##
 ## v1.0.0
 
 Initial release.
