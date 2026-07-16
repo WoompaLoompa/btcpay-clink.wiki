@@ -1,3 +1,18 @@
+
+## v1.0.3
+
+### What's Changed
+
+- **Lightning setup accordion integration** — CLINK now appears as an accordion item in the **Custom** tab of the Lightning setup page, alongside Core Lightning, Eclair, Phoenixd, and Lightning Charge. Shows the connection string format (`type=clink-noffer`) for easy reference.
+- **`FixedBtcRate` removed** — Removed the deprecated fixed BTC rate setting. BTCPay Server's rate engine handles fiat conversion; use that instead.
+- **Store nav active state fix** — The CLINK sidebar nav item now properly highlights only when on the CLINK configure page, instead of staying active on all pages.
+- **`_ViewImports.cshtml` added** — Plugin views now properly register MVC tag helpers, fixing the sidebar nav link being non-clickable.
+
+### Fixes
+
+- **CSP compliance for inline scripts** — The Lightning setup accordion script uses `Csp.AllowInline()` with a SHA256 hash instead of relying on a nonce-based tag helper, ensuring it works with BTCPay Server's Content Security Policy on all page loads.
+- **`@section Scripts` → `@section PageFootContent`** — The configure view now uses the correct section name for the BTCPay Server layout.
+
 ##
 ## v1.0.2
 
@@ -66,7 +81,7 @@ Initial release.
 
 ### Supported Wallets
 
-- ShockWallet (mobile + browser extension) — nOffer
+- ShockWallet (mobile + desktop) — nOffer
 - ZEUS (mobile) — nOffer
 - Amethyst (mobile) — nOffer
 - Lightning.Pub (self-hosted) — nOffer
