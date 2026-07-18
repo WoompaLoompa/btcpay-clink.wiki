@@ -1,28 +1,37 @@
-
+# How It Works
 
 This page explains the technical architecture of the BTCPay Server CLINK plugin.
 
 ## Architecture Overview
 
-The plugin operates at two levels:
-
-1. **Server-side (.NET)**: Implements the BTCPay Server `ILightningClient` interface, making CLINK appear as a native Lightning backend
-2. **Client-side (JavaScript)**: A self-contained ES module runs in the customer's browser during checkout
+The plugin operates entirely server-side within the .NET process. All Nostr communication is handled natively in C# — no Node.js, no JavaScript bridge, no external processes.
 
 ```
-┌──────────────┐     ┌──────────────────┐     ┌─────────────────┐
-│  BTCPay       │     │  CLINK Plugin     │     │  Nostr Relays   │
-│  Server       │◄───►│  (.NET + Node.js) │◄───►│                 │
-│               │     │                   │     │                 │
-└──────────────┘     └──────────────────┘     └─────────────────┘
-       │                      │                        │
-       │                      │                        │
-       ▼                      ▼                        ▼
-┌──────────────┐     ┌──────────────────┐     ┌─────────────────┐
-│  Customer     │     │  Merchant's       │     │  CLINK-compatible│
-│  Browser      │     │  Lightning Node   │     │  Wallet          │
-└──────────────┘     └──────────────────┘     └─────────────────┘
+┌──────────────┐     ┌──────────────────────┐     ┌─────────────────┐
+│  BTCPay       │     │  CLINK Plugin         │     │  Nostr Relays   │
+│  Server       │◄───►│  (Pure C# .NET)       │◄───►│                 │
+│               │     │                        │     │                 │
+└──────────────┘     └──────────────────────┘     └─────────────────┘
+                            │
+                            │
+                            ▼
+                     ┌─────────────────┐
+                     │  Merchant's      │
+                     │  Lightning Node  │
+                     │  (via Nostr)     │
+                     └─────────────────┘
 ```
+
+### Nostr Protocol Stack (C#)
+
+| Component | File | Purpose |
+|-----------|------|---------|
+| `Secp256k1Point` | `Nostr/Secp256k1Point.cs` | Pure C# secp256k1 — lift_x, ECDH, Schnorr signing, tagged hashes |
+| `Nip44` | `Nostr/Nip44.cs` | NIP-44 v2 encrypt/decrypt (ChaCha20Poly1305 + HKDF) |
+| `NostrRelayClient` | `Nostr/NostrRelayClient.cs` | WebSocket client for Nostr relays |
+| `Bech32Decoder` | `Nostr/Bech32Decoder.cs` | Bech32 decoding and CLINK TLV parsing |
+| `ClinkProtocol` | `Nostr/ClinkProtocol.cs` | CLINK protocol operations — request invoice, check payment, pay |
+| `ClinkNostrBridge` | `Services/ClinkNostrBridge.cs` | Orchestrator — manages relay connections and protocol calls |
 
 ## Payment Flow
 
@@ -31,13 +40,13 @@ The plugin operates at two levels:
 When a customer creates an invoice in BTCPay Server:
 
 1. BTCPay calls `ClinkLightningClient.CreateInvoice()`
-2. The plugin spawns a Node.js process running the Nostr bridge
-3. The bridge encodes a **kind 21001** Nostr event (NIP-44 encrypted) containing:
+2. `ClinkNostrBridge` delegates to `ClinkProtocol.RequestInvoice()`
+3. `ClinkProtocol` generates an ephemeral Nostr keypair and encodes a **kind 21001** Nostr event (NIP-44 encrypted) containing:
    - The merchant's offer data
    - Invoice amount in sats
    - Description
    - Expiry time
-4. The event is published to the merchant's primary Nostr relay
+4. `NostrRelayClient` publishes the event to the merchant's primary Nostr relay via WebSocket
 5. The bridge subscribes for a response event (also kind 21001, tagged with the request event ID)
 6. The merchant's Lightning node decrypts the request, generates a BOLT11 invoice, and sends it back as a kind 21001 response
 7. The plugin receives the BOLT11 and returns it to BTCPay Server
@@ -54,14 +63,22 @@ The plugin detects payment through two mechanisms:
 
 **Server-side polling** (primary):
 - `ClinkLightningClient.GetInvoice()` is called periodically by BTCPay Server
-- The plugin calls `CheckPayment()` on the Nostr bridge
-- The bridge subscribes to kind 21001/21002 events from the merchant's relay, looking for a `res: "ok"` response (NIP-44 encrypted)
+- `ClinkProtocol.CheckPayment()` subscribes to kind 21001/21002 events from the merchant's relay, looking for a `res: "ok"` response (NIP-44 encrypted)
 - When found, the invoice is marked as paid
 
 **Listener** (alternative):
 - `ClinkInvoiceListener.WaitInvoice()` polls every 3 seconds
 - Iterates through all unpaid invoices and checks Nostr for payment receipts
 - Returns immediately when a payment is detected
+
+### Step 4: Subscription Auto-Pay
+
+For subscription invoices with a stored nDebit:
+
+1. `ClinkLightningClient.CreateInvoice()` checks for a stored nDebit via `EmailNdebitStore`
+2. If found, `ClinkProtocol.PayInvoice()` sends a **kind 21002** Nostr event to the merchant's relay
+3. The merchant's node processes the payment and returns a preimage
+4. The invoice is marked as paid immediately
 
 ## Nostr Event Types
 
@@ -73,65 +90,74 @@ The plugin detects payment through two mechanisms:
 
 All events are **NIP-44 encrypted** using conversation keys derived from the ephemeral customer keypair and the merchant's public key.
 
-## Nostr Bridge
+## Cryptographic Components
 
-The Nostr bridge (`clink-bridge.bundle.mjs`) is a Node.js script embedded in the plugin DLL as an embedded resource. On startup, `ClinkNostrBridge` extracts it to a temp directory and spawns `node` processes for each command.
+### Secp256k1Point (Pure C#)
 
-### Bridge Commands
+Implements secp256k1 elliptic curve operations without any native dependencies:
 
-| Command | Purpose | Timeout |
-|---------|---------|---------|
-| `request-invoice` | Request a BOLT11 from the merchant's node | 60s |
-| `check-payment` | Check if an invoice has been paid | 30s |
-| `pay-invoice` | Pay an invoice via nDebit | 45s |
+- **Point multiplication** — double-and-add algorithm using `System.Numerics.BigInteger`
+- **Point addition** — handles point-at-infinity (`0,0`)
+- **ECDH** — shared secret derivation for NIP-44 conversation keys
+- **Schnorr signing** — BIP340 signature generation for Nostr events
+- **Lift_x** — BIP340 point lifting from x-coordinate
+- **Tagged hashes** — BIP340/Schnorr domain-separated hash functions
 
-### Communication Protocol
+### NIP-44 v2 Encryption
 
-The bridge communicates via **stdin/stdout JSON**:
+Implements the NIP-44 v2 encryption spec:
 
-```
-┌─────────────────┐    stdin (JSON)    ┌──────────────────┐
-│  ClinkNostrBridge │ ───────────────► │  clink-bridge     │
-│  (.NET)          │ ◄─────────────── │  (Node.js)        │
-│                  │    stdout (JSON)  │                   │
-└─────────────────┘                    └──────────────────┘
-```
+- Conversation key derivation via secp256k1 ECDH + HKDF
+- Message encryption with ChaCha20Poly1305 (96-bit nonce, 32-bit counter)
+- Base64-encoded payload format with version prefix
+- Authentication tag verification on decryption
 
-The .NET process writes a JSON payload to the bridge's stdin, closes stdin, and reads the JSON response from stdout. If the process doesn't exit within 120 seconds, it is killed and a `TimeoutException` is thrown.
+### NostrRelayClient
 
-## Client-Side SDK
+WebSocket-based Nostr relay client:
 
-The checkout page includes `clink-payment.js`, an ES module that uses `@shocknet/clink-sdk` to:
-
-1. Request invoices directly from the merchant's Nostr relay (bypassing the server-side bridge)
-2. Display QR codes for payment
-3. Handle "Open in Wallet" deep links
-4. Poll for payment status
-
-This dual approach (server-side bridge + client-side SDK) provides flexibility and redundancy.
+- Connects to relays via `ClientWebSocket`
+- Sends properly formatted Nostr events (kind 21001/21002)
+- Subscribes to event filters and receives events
+- Supports configurable timeouts and multiple relays
 
 ## Data Storage
 
+All state is managed through BTCPay Server's `IStoreRepository`, making it store-isolated and database-backed.
+
 ### NostrEventStore
 
-In-memory + file-backed store mapping BTCPay invoice IDs to Nostr event data:
+Maps BTCPay invoice IDs to Nostr event data:
 
-- **Event ID** (Nostr event hash)
-- **BOLT11** (Lightning invoice)
-- **Amount** (sats)
-- **Created/Paid timestamps**
-- **Ephemeral keypair** (for NIP-44 decryption)
+- Event ID (Nostr event hash)
+- BOLT11 (Lightning invoice)
+- Amount (sats)
+- Created/Paid timestamps
+- Ephemeral keypair components (for NIP-44 decryption)
 
-Persisted to `clink-nostr-store.json` in the plugin directory.
+Per-store keys ensure invoices from one store cannot be accessed by another.
 
 ### NdebitRegistry
 
-Maps BTCPay invoice IDs to nDebit strings for subscription auto-pay. Persisted to `clink-ndebit-registry.json`.
+Maps BTCPay invoice IDs to nDebit strings for subscription auto-pay. Store-scoped via `IStoreRepository`.
 
 ### EmailNdebitStore
 
-Maps buyer emails to nDebit strings per store, using BTCPay's `IStoreRepository` for persistence. Enables returning customers to auto-pay future subscription invoices.
+Maps buyer emails to nDebit strings per store, using BTCPay's `IStoreRepository`. Enables returning customers to auto-pay future subscription invoices.
 
 ## Minimum Invoice Amount
 
 The plugin enforces a minimum of **10 sats** for Lightning invoices. Requests below this threshold will throw an `ArgumentOutOfRangeException`.
+
+## No External Dependencies
+
+The entire Nostr protocol stack is implemented in pure C#:
+
+| Feature | Implementation | External Dep? |
+|---------|---------------|---------------|
+| Secp256k1 arithmetic | `BigInteger` + custom point math | None |
+| ChaCha20Poly1305 | `System.Security.Cryptography` | None |
+| HKDF | `System.Security.Cryptography` | None |
+| WebSocket | `System.Net.WebSockets.ClientWebSocket` | None |
+| JSON | `Newtonsoft.Json` (BTCPay Server dependency) | None |
+| Nostr event format | Custom implementation | None |
