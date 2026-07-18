@@ -1,3 +1,4 @@
+# Subscription Auto-Pay
 
 The CLINK plugin supports **automatic payments for subscription invoices** using the nDebit protocol — a Nostr-native payment authorization mechanism.
 
@@ -71,10 +72,10 @@ Currently, nDebit is supported by:
 
 | Wallet | nDebit Support |
 |--------|----------------|
-| [ShockWallet](https://shockwallet.app) (Browser Extension) | ✅ |
+| [ShockWallet](https://shockwallet.app) (Mobile + Desktop) | ✅ |
 
 To find your nDebit string in ShockWallet:
-1. Open the ShockWallet browser extension
+1. Open the ShockWallet browser app
 2. Go to your wallet settings
 3. Find the **nDebit** or **Auto-Pay** section
 4. Copy your `ndebit1...` string
@@ -97,14 +98,14 @@ When a customer provides their nDebit at checkout:
 1. The nDebit is stored via `EmailNdebitStore` linked to `{storeId}:{email}`
 2. When a new subscription invoice is created for the same email:
    - The plugin looks up the stored nDebit
-   - If found, automatically pays the invoice via the Nostr bridge
+   - If found, automatically pays the invoice via the C# Nostr protocol (`ClinkProtocol.PayInvoice`)
    - Returns a `LightningInvoice` with status `Paid` immediately
 
 ### Payment Notification
 
 After auto-payment, the plugin:
 1. Marks the invoice as paid in the `NostrEventStore`
-2. Returns the preimage from the Nostr bridge response
+2. Returns the preimage from the `ClinkProtocol.PayInvoice()` response
 3. BTCPay Server processes the payment normally
 
 ## Security Considerations
@@ -112,7 +113,7 @@ After auto-payment, the plugin:
 - nDebit strings are stored per-store, not shared across stores
 - Customer emails are used as the lookup key (normalized to lowercase)
 - The nDebit only authorizes payments to the specific merchant relay encoded in the string
-- Each auto-pay call generates a fresh ephemeral Nostr keypair
+- Each auto-pay call generates a fresh ephemeral Nostr keypair (in-process, pure C#)
 - Customers can revoke access by rotating their nDebit in their wallet
 
 ## Privacy
