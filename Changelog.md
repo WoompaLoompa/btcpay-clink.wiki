@@ -1,3 +1,32 @@
+# Changelog
+
+## v1.0.4
+
+### What's Changed
+
+- **Pure C# Nostr protocol** — Replaced the Node.js Nostr bridge (`clink-bridge.bundle.mjs`) with a native C# implementation. All Nostr communication now runs in-process via `ClientWebSocket`, `ChaCha20Poly1305`, and pure C# secp256k1 arithmetic. **No Node.js required at runtime.**
+- **Pure C# secp256k1** — Implemented `Secp256k1Point.cs` with lift_x, ECDH, tagged hashes (BIP340), and Schnorr signing using `System.Numerics.BigInteger` — no `NBitcoin.Secp256k1` native assembly dependency.
+- **NIP-44 v2 encryption** — New `Nip44.cs` implements the NIP-44 v2 spec (ChaCha20Poly1305 + HKDF + secp256k1 ECDH conversation keys).
+- **CLINK protocol in C#** — `ClinkProtocol.cs` handles invoice requests, payment checks, and invoice payments over Nostr kind 21001/21002 events.
+- **Store-isolated state** — `NostrEventStore` and `NdebitRegistry` now use `IStoreRepository` for per-store persistence instead of file-based JSON stores.
+- **PayCore fix** — `ClinkLightningClient.Pay()` now returns `PayResult.Error("No CLINK ndebit configured")` when no nDebit is available, instead of falsely marking invoices as paid.
+- **Secured endpoints** — `StoreNdebit` validates ndebit format (`ndebit1` prefix, max 5000 chars) and invoice ownership; `NotifyPayment` validates invoice belongs to the store before recording payment.
+- **Connection string store isolation** — `ClinkConnectionStringHandler` now extracts `storeId` and `relays` from the connection string for proper store-scoped routing.
+- **Checkout UI improvements** — `ClinkCheckoutPayment.cshtml` now includes the missing `data-bolt11`, `data-payment-hash`, and `data-store-id` attributes for frontend integration.
+- **Unit test project** — New `BTCPayServer.Plugins.Clink.Tests` project with 19 tests covering store isolation (5), PayCore regression (3), NIP-44 crypto (5), and bech32/CLINK format (5).
+- **Plugin package (.btcpay)** — Created release package (329 KB) for direct upload to BTCPay Server.
+
+### Breaking Changes
+
+- **Node.js 22+ is no longer required.** The plugin now has zero runtime dependencies beyond .NET and BTCPay Server.
+- **File-based persistence removed.** `clink-nostr-store.json` and `clink-ndebit-registry.json` no longer exist. State is stored via `IStoreRepository`.
+- **Embedded resource removed.** `nostr/clink-bridge.bundle.mjs` is no longer embedded. The `nostr/` directory, `package.json`, and `build.mjs` have been removed.
+
+### Fixes
+
+- All 5 BTCPay Server review issues addressed (PayCore fake success, cross-store state, anonymous nDebit endpoint, Node.js dependency, missing test coverage)
+- `BTCPayServer.Lightning.Common` package reference added for `PayResult` type resolution
+- `StaticWebAssetsEnabled=false` in test project to fix MSB3030 build errors
 
 ## v1.0.3
 
@@ -13,7 +42,6 @@
 - **CSP compliance for inline scripts** — The Lightning setup accordion script uses `Csp.AllowInline()` with a SHA256 hash instead of relying on a nonce-based tag helper, ensuring it works with BTCPay Server's Content Security Policy on all page loads.
 - **`@section Scripts` → `@section PageFootContent`** — The configure view now uses the correct section name for the BTCPay Server layout.
 
-##
 ## v1.0.2
 
 ### What's Changed
@@ -27,8 +55,6 @@
 - **CSP nonce compliance** — Inline scripts in plugin views were blocked by Content Security Policy. Added `_ViewImports.cshtml` with `@addTagHelper *, BTCPayServer.Abstractions` so the `CSPInlineScriptTagHelper` correctly adds nonces to inline `<script>` tags.
 - **`@section Scripts` → `@section PageFootContent`** — The configure view now uses the correct section name for the BTCPay Server layout.
 
-
-##
 ## v1.0.1
 
 ### New Features
@@ -62,7 +88,6 @@
 - The checkout view behavior changed from client-side SDK integration to server-side invoice generation with nDebit injection for subscription invoices.
 - **Node.js 22+** is now required at runtime (for the Nostr bridge). v1.0.0 handled Nostr communication in-browser.
 
-##
 ## v1.0.0
 
 Initial release.
