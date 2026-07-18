@@ -1,13 +1,14 @@
-
+# Development
 
 Guide for developers working on the CLINK plugin.
 
 ## Prerequisites
 
 - [.NET SDK 10.0+](https://dotnet.microsoft.com/download)
-- [Node.js 22+](https://nodejs.org/)
 - [Git](https://git-scm.com/)
 - [BTCPay Server source](https://github.com/btcpayserver/btcpayserver) (included as a submodule)
+
+No Node.js or other runtime dependencies required. The plugin uses pure C# Nostr protocol.
 
 ## Repository Structure
 
@@ -19,17 +20,22 @@ btcpay-clink/
 │   │   └── ClinkController.cs             # HTTP API endpoints
 │   ├── Services/
 │   │   ├── ClinkService.cs                # Settings + payment recording
-│   │   ├── ClinkNostrBridge.cs            # Node.js bridge spawner
+│   │   ├── ClinkNostrBridge.cs            # C# Nostr protocol orchestrator
 │   │   ├── ClinkLightningClient.cs        # ILightningClient implementation
 │   │   ├── ClinkConnectionStringHandler.cs # Connection string parser
-│   │   ├── NostrEventStore.cs             # Invoice ↔ Nostr event mapping
-│   │   ├── NdebitRegistry.cs              # Invoice ↔ nDebit mapping
+│   │   ├── NostrEventStore.cs             # Store-scoped invoice state
+│   │   ├── NdebitRegistry.cs              # Store-scoped nDebit mapping
 │   │   └── EmailNdebitStore.cs            # Email ↔ nDebit mapping
+│   ├── Nostr/
+│   │   ├── Secp256k1Point.cs              # Pure C# secp256k1 arithmetic
+│   │   ├── Nip44.cs                       # NIP-44 v2 encrypt/decrypt
+│   │   ├── NostrRelayClient.cs            # WebSocket Nostr relay client
+│   │   ├── Bech32Decoder.cs               # Bech32 decode + CLINK TLV
+│   │   └── ClinkProtocol.cs               # CLINK protocol operations
 │   ├── Models/
 │   │   ├── ClinkSettings.cs               # Store configuration model
 │   │   ├── ClinkPaymentData.cs            # Payment tracking model
-│   │   ├── PaymentNotification.cs         # Webhook payload model
-│   │   └── NostrInvoiceResult.cs          # Bridge response models
+│   │   └── PaymentNotification.cs         # Webhook payload model
 │   ├── Views/Clink/
 │   │   ├── Configure.cshtml               # Admin config page
 │   │   ├── ClinkStoreNav.cshtml           # Store sidebar nav
@@ -38,19 +44,17 @@ btcpay-clink/
 │   │   └── NdebitSetup.cshtml             # Standalone ndebit page
 │   ├── Resources/
 │   │   ├── js/
-│   │   │   ├── clink-payment.js           # Client-side ES module
-│   │   │   └── clink-payment.min.js       # Built bundle
+│   │   │   └── clink-payment.js           # Client-side checkout script
 │   │   └── css/
 │   │       └── clink-payment.css          # Checkout styles
-│   ├── nostr/
-│   │   ├── clink-bridge.mjs              # Nostr bridge source
-│   │   ├── clink-bridge.bundle.mjs       # Bundled bridge (embedded)
-│   │   └── test-*.mjs                    # Integration test scripts
 │   ├── Data/
 │   │   └── ClinkDbContext.cs              # EF Core DbContext
-│   ├── package.json                       # JS dependencies
-│   ├── build.mjs                          # esbuild config
 │   └── BTCPayServer.Plugins.Clink.csproj  # .NET project file
+├── src/BTCPayServer.Plugins.Clink.Tests/
+│   ├── StoreIsolationTests.cs             # Store isolation regression tests
+│   ├── PayCoreTests.cs                    # PayCore regression tests
+│   ├── Nip44Tests.cs                      # NIP-44 crypto tests
+│   └── Bech32DecoderTests.cs              # Bech32/CLINK format tests
 ├── plugin-env.sh                          # Dev environment setup
 ├── plugin-register.sh                     # Debug registration
 └── submodules/btcpayserver/               # BTCPay Server source
@@ -80,22 +84,15 @@ This sets:
 - `BTCPAY_DEV_PLUGIN_DIR` — path to the plugin directory
 - `ASPNETCORE_ENVIRONMENT=Development`
 
-### 3. Build JavaScript Bundle
-
-```bash
-cd src/BTCPayServer.Plugins.Clink
-npm install
-npm run build
-cd ../..
-```
-
-### 4. Build the Plugin
+### 3. Build the Plugin
 
 ```bash
 dotnet build
 ```
 
-### 5. Register for Debugging
+No JavaScript build step required. The plugin has zero build dependencies beyond .NET.
+
+### 4. Register for Debugging
 
 ```bash
 ./plugin-register.sh
@@ -103,7 +100,7 @@ dotnet build
 
 This builds the plugin and writes the DLL path to `submodules/btcpayserver/BTCPayServer/appsettings.dev.json` under `DEBUG_PLUGINS`.
 
-### 6. Run BTCPay Server
+### 5. Run BTCPay Server
 
 ```bash
 cd submodules/btcpayserver/BTCPayServer
@@ -112,43 +109,7 @@ dotnet run
 
 The plugin will be loaded automatically from the `DEBUG_PLUGINS` path.
 
-## Building the JavaScript Bundle
-
-The Nostr bridge (`nostr/clink-bridge.mjs`) is bundled using esbuild:
-
-```bash
-cd src/BTCPayServer.Plugins.Clink
-
-# One-time build
-npm run build
-
-# Watch mode (rebuilds on changes)
-npm run watch
-```
-
-### esbuild Configuration
-
-| Option | Value |
-|--------|-------|
-| Entry point | `nostr/clink-bridge.mjs` |
-| Output | `nostr/clink-bridge.bundle.mjs` |
-| Platform | Node.js |
-| Target | Node 22 |
-| Format | ESM |
-| Externals | `ws`, `bufferutil`, `utf-8-validate` |
-
-The bundled file is embedded in the DLL as an embedded resource and extracted to a temp directory at runtime.
-
 ## Key Dependencies
-
-### JavaScript
-
-| Package | Version | Purpose |
-|---------|---------|---------|
-| `@shocknet/clink-sdk` | ^1.5.5 | CLINK protocol SDK |
-| `bolt11` | ^1.4.1 | BOLT11 invoice decoding |
-| `esbuild` | ^0.25.0 | JS bundler (dev) |
-| `nostr-tools` | (transitive) | Nostr protocol |
 
 ### .NET
 
@@ -156,29 +117,29 @@ The bundled file is embedded in the DLL as an embedded resource and extracted to
 |-----------|---------|
 | `BTCPayServer.csproj` | BTCPay Server core (via submodule) |
 | `Npgsql` | PostgreSQL provider |
-| `NBitcoin` | Bitcoin primitives |
+| `NBitcoin` | Bitcoin primitives (address, network) |
 | `EntityFrameworkCore` | ORM |
 | `Newtonsoft.Json` | JSON serialization |
 
+All Nostr protocol components (secp256k1, NIP-44 encryption, WebSocket relay client, bech32) are implemented in pure C# with no external NuGet dependencies beyond the .NET base class library.
+
 ## Testing
 
-### Integration Test Scripts
+### Unit Tests
 
-The `nostr/test-*.mjs` files are manual integration test scripts:
+The test project `BTCPayServer.Plugins.Clink.Tests` contains 19+ regression tests:
 
-| Script | Purpose |
-|--------|---------|
-| `test-nmanage.mjs` | Test nManage queries |
-| `test-nmanage2.mjs` | Test nManage invoice queries |
-| `test-nmanage3.mjs` | BOLT11 decoding + queries |
-| `test-listen.mjs` | Relay event listener |
-| `test-payment.mjs` | Full payment flow |
-| `test-payment2.mjs` | Payment with multi-filter |
+| Test File | Tests | Purpose |
+|-----------|-------|---------|
+| `StoreIsolationTests.cs` | 5 | Store isolation — cross-store access prevention |
+| `PayCoreTests.cs` | 3 | PayCore — fake success prevention |
+| `Nip44Tests.cs` | 5 | NIP-44 v2 encrypt/decrypt round-trip |
+| `Bech32DecoderTests.cs` | 5 | Bech32 format, CLINK TLV parsing |
 
 Run them with:
+
 ```bash
-cd src/BTCPayServer.Plugins.Clink
-node nostr/test-payment.mjs
+dotnet test src/BTCPayServer.Plugins.Clink.Tests
 ```
 
 ### Manual Testing
@@ -190,6 +151,21 @@ node nostr/test-payment.mjs
 5. Pay with a test wallet and verify payment confirmation
 
 ## Plugin Architecture
+
+### Nostr Protocol (Nostr/ directory)
+
+The entire Nostr communication stack is implemented in pure C#:
+
+```
+ClinkNostrBridge (orchestrator)
+    ├── ClinkProtocol (request invoice, check payment, pay)
+    │       ├── Secp256k1Point (ECDH, Schnorr signing, lift_x)
+    │       ├── Nip44 (ChaCha20Poly1305 encryption)
+    │       ├── Bech32Decoder (CLINK offer/debit parsing)
+    │       └── NostrRelayClient (WebSocket relay communication)
+    ├── NostrEventStore (invoice state)
+    └── NdebitRegistry (nDebit state)
+```
 
 ### Dependency Injection (Plugin.cs)
 
@@ -219,7 +195,8 @@ Three BTCPay Server UI extension points are used:
 |----------|-------------|
 | `Resources/js/*` | Assembly resource |
 | `Resources/css/*` | Assembly resource |
-| `nostr/clink-bridge.bundle.mjs` | Assembly resource |
+
+No JavaScript bundle or Node.js bridge is embedded. The Nostr protocol runs entirely in C#.
 
 ## Publishing
 
@@ -233,13 +210,35 @@ Output: `publish/plugin/`
 
 ### Create .btcpay Package
 
-The `.btcpay` file is a renamed ZIP containing:
-- `BTCPayServer.Plugins.Clink.dll`
-- `BTCPayServer.Plugins.Clink.pdb` (optional)
-- `BTCPayServer.Plugins.Clink.deps.json`
+```bash
+dotnet build -c Release
+# The .btcpay file packages:
+# - BTCPayServer.Plugins.Clink.dll
+# - BTCPayServer.Plugins.Clink.pdb
+# - BTCPayServer.Plugins.Clink.deps.json
+# - BTCPayServer.Plugins.Clink.json (manifest)
+```
 
 ### Version Bump
 
 Update the version in:
 - `src/BTCPayServer.Plugins.Clink/BTCPayServer.Plugins.Clink.csproj` (line `<Version>`)
-- `src/BTCPayServer.Plugins.Clink/package.json` (line `"version"`)
+- `btcpay-clink.json` (line `"Version"`)
+
+## Architecture Notes
+
+### Pure C# Nostr Rationale
+
+The original v1.0.1–v1.0.3 used a Node.js bridge process (`clink-bridge.bundle.mjs`) to handle Nostr communication. This was replaced in v1.0.4 with pure C# for:
+
+1. **Zero runtime dependencies** — no Node.js required in Docker/production
+2. **BTCPay Server review compliance** — Docker images must not depend on Node.js
+3. **In-process performance** — no IPC overhead, no process spawning
+4. **Simplified deployment** — single DLL, no extracted temp scripts
+
+### Store Isolation
+
+All state (Nostr events, nDebit registrations, email mappings) is stored via `IStoreRepository` with per-store key prefixes. This ensures:
+- No cross-store invoice access
+- No cross-store nDebit usage
+- Proper tenant isolation in multi-store deployments
