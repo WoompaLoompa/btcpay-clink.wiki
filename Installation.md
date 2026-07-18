@@ -1,4 +1,4 @@
-
+# Installation
 
 ## From Release (Recommended)
 
@@ -14,8 +14,9 @@
 ### Prerequisites
 
 - [.NET SDK 10.0+](https://dotnet.microsoft.com/download)
-- [Node.js 22+](https://nodejs.org/)
 - [Git](https://git-scm.com/)
+
+No Node.js or other runtime dependencies required.
 
 ### Clone and Build
 
@@ -26,24 +27,8 @@ cd btcpay-clink
 
 # If already cloned without submodules
 git submodule update --init --recursive
-```
 
-### Build the JavaScript Bundle
-
-The Nostr bridge requires a JavaScript bundle built with esbuild:
-
-```bash
-cd src/BTCPayServer.Plugins.Clink
-npm install
-npm run build
-cd ../..
-```
-
-This bundles `nostr/clink-bridge.mjs` into `nostr/clink-bridge.bundle.mjs`, which is embedded into the plugin DLL at compile time.
-
-### Build the Plugin
-
-```bash
+# Build the plugin
 dotnet build
 ```
 
@@ -59,6 +44,13 @@ dotnet publish -c Release
 ```
 
 Output will be in `publish/plugin/`.
+
+### Create .btcpay Package
+
+```bash
+dotnet build -c Release
+# The .btcpay file is generated in the publish output
+```
 
 ## Development Setup
 
