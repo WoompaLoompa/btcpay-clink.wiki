@@ -22,7 +22,7 @@ Accept **Bitcoin Lightning** payments on your [BTCPay Server](https://github.com
 - **Configurable** invoice timeout and poll interval
 - **Multiple relay support** for redundancy
 - **Admin configuration page** for store-level settings
-- **Unit tested** — 19+ regression tests
+- **Unit tested** — 22 regression tests
 
 ## Requirements
 
@@ -67,4 +67,4 @@ No Node.js, no native runtime dependencies. The plugin runs entirely within the 
 
 ## License
 
-MIT
+GPL-3.0

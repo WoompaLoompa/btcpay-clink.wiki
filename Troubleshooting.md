@@ -6,23 +6,18 @@ Common issues and solutions for the CLINK plugin.
 **Symptom**: The checkout page shows "Loading..." indefinitely or the invoice times out without displaying a QR code.
 
 **Possible Causes**:
-1. **Node.js not found** — The Nostr bridge requires Node.js 22+
-2. **Offer string invalid** — The `noffer1...` string may be malformed
-3. **Relay unreachable** — The Nostr relay in the offer string may be down
-4. **Bridge timeout** — The Nostr bridge process exceeded 120 seconds
+1. **Offer string invalid** — The `noffer1...` string may be malformed
+2. **Relay unreachable** — The Nostr relay in the offer string may be down
+3. **NIP-44 encryption error** — The merchant's Lightning node may not support the current NIP-44 version
 
 **Solutions**:
 
 ```bash
-# Verify Node.js is installed and accessible
-node --version
+# Test relay connectivity
+curl -I wss://strfry.shock.network
 
-# Check if the bridge script exists
-ls -la /tmp/btcpay-clink-nostr/clink-bridge.bundle.mjs
-
-# Test the bridge manually
-cd src/BTCPayServer.Plugins.Clink
-echo '{"noffer":"noffer1...","amountSats":100,"description":"test","expiresInSeconds":60,"timeoutSeconds":30,"additionalRelays":null}' | node nostr/clink-bridge.bundle.mjs request-invoice
+# Check BTCPay Server logs for CLINK-related entries
+grep -a "ClinkLightningClient\|ClinkNostrBridge\|RequestInvoice" /path/to/btcpay-server.log
 ```
 
 ## Invalid Offer String
@@ -48,45 +43,7 @@ echo '{"noffer":"noffer1...","amountSats":100,"description":"test","expiresInSec
 - Wait 30-60 seconds for relay propagation
 - Reduce the **Poll Interval** setting (e.g., to 2000ms)
 - Add additional relays in the configuration for redundancy
-- Check BTCPay Server logs for bridge errors
-
-```bash
-# Check BTCPay Server logs for CLINK-related entries
-# Look for entries with "ClinkLightningClient" or "ClinkNostrBridge"
-```
-
-## Node.js Not Found
-
-**Symptom**: "Nostr bridge script not found" or process fails to start.
-
-**Solutions**:
-```bash
-# Install Node.js 22+
-# macOS
-brew install node@22
-
-# Linux (Ubuntu/Debian)
-curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash -
-sudo apt-get install -y nodejs
-
-# Verify
-node --version  # Should show v22.x.x or higher
-```
-
-## Bridge Process Timeout
-
-**Symptom**: "Nostr bridge timed out for command 'request-invoice'" error.
-
-**Possible Causes**:
-1. Relay is slow or unresponsive
-2. Network connectivity issues
-3. The merchant's Lightning node is offline
-
-**Solutions**:
-- Check your network connection
-- Try a different relay (add additional relays in config)
-- Verify the merchant's Lightning node is online
-- Check if the relay is accessible: `curl -I wss://relay-url`
+- Check BTCPay Server logs for relay errors
 
 ## nDebit Auto-Pay Not Working
 
@@ -97,14 +54,6 @@ node --version  # Should show v22.x.x or higher
 - Check that the buyer email matches exactly (case-insensitive)
 - Look for auto-pay errors in BTCPay Server logs
 - Ensure the customer's wallet supports nDebit (currently ShockWallet)
-
-```bash
-# Check the ndebit registry file
-cat clink-ndebit-registry.json
-
-# Check the nostr event store
-cat clink-nostr-store.json
-```
 
 ## Plugin Not Loading
 
@@ -127,7 +76,6 @@ cat submodules/btcpayserver/BTCPayServer/appsettings.dev.json
 **Symptom**: The payment page shows text instead of a QR code.
 
 **Solutions**:
-- Ensure the client-side JavaScript bundle is built (`npm run build`)
 - Check browser console for JavaScript errors
 - Verify the BOLT11 string is valid (starts with `lnbc`)
 

@@ -68,7 +68,7 @@ Check if a specific invoice has been paid.
 
 Record a payment notification for an invoice.
 
-- **Auth**: None
+- **Auth**: `X-Webhook-Secret` header (configured in store settings)
 - **Request Body**:
 ```json
 {
@@ -160,7 +160,7 @@ Check if an invoice is a subscription invoice (determines whether to show nDebit
 `ClinkConnectionStringHandler` parses connection strings of the format:
 
 ```
-type=clink-noffer;noffer=noffer1...;ndebit=ndebit1...;storeId=...;relays=...
+type=clink-noffer;noffer=noffer1...;ndebit=ndebit1...;relays=...
 ```
 
 | Key | Required | Description |
@@ -168,7 +168,9 @@ type=clink-noffer;noffer=noffer1...;ndebit=ndebit1...;storeId=...;relays=...
 | `type` | Yes | Must be `clink-noffer` |
 | `nOffer` | Yes | CLINK offer string |
 | `nDebit` | No | nDebit string for auto-pay |
-| `storeId` | No | Store ID for scoped operations |
 | `relays` | No | Additional Nostr relay URLs (comma-separated) |
 
-Returns `null` if the type doesn't match `clink-noffer` (allows other handlers to process).
+**Note**: `storeId` is NOT read from the connection string. The store identity is
+derived from the authenticated BTCPay Server store context to prevent cross-store
+access. Returns `null` if the type doesn't match `clink-noffer` (allows other
+handlers to process).

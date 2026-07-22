@@ -1,5 +1,29 @@
 # Changelog
 
+## v1.0.5
+
+### What's Changed
+
+- **NIP-44 v2 spec-compliant HKDF** — Fixed two critical HKDF incompatibilities that prevented wire-level interoperability with the official CLINK SDK and Lightning.Pub. Conversation key derivation now uses the correct `"nip44-v2"` salt (was zero bytes). Message key derivation now uses a single HKDF-Expand with raw nonce as info (was HKDF-Extract + Expand with `"nip44-v2-message-key"` string).
+- **TLV decoder consistency** — Fixed `ParseNdebitTlv` to use 1-byte TLV lengths matching `ParseNofferTlv` and the NIP-44 TLV spec.
+- **Settlement verification hardened** — All `MarkPaid` code paths now require a verified preimage with SHA256 hash match.
+- **storeId validation** — DB lookup to match stores by noffer. Throws on no match instead of silently defaulting.
+- **ndebit credential exposure eliminated** — ndebit credentials are placed inside the NIP-44 encrypted payload only, never in plaintext Nostr event tags.
+- **Subscribe-before-publish pattern** — Eliminates race condition where responses were missed.
+- **Debug logging removed** — All `Console.Error.WriteLine` debug statements removed from production code.
+
+### Fixes
+
+- All 4 BTCPay Server review issues addressed:
+  1. NIP-44/TLV/SDK compatibility — HKDF parameters now match nostr-tools v2.15.1
+  2. ndebit credential exposure — moved to encrypted payload only
+  3. Settlement verification — preimage required for all MarkPaid paths
+  4. storeId validation — DB lookup, throws on no match
+
+### Unit Tests
+
+- 22/22 tests passing (was 19 in v1.0.4 — added 3 new Bech32Decoder tests)
+
 ## v1.0.4
 
 ### What's Changed
