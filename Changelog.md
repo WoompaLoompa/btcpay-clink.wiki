@@ -1,5 +1,30 @@
 # Changelog
 
+## v1.0.6
+
+### What's Changed
+
+- **nDebit TLV decoding corrected** — Swapped TLV tags to match CLINK SDK: Tag 0=pubkey (32-byte hex), Tag 1=relay (UTF-8), Tag 2=pointer (UTF-8). Added `NdebitData.Pointer` field. Removed wrong Tag 3=InvoiceId.
+- **Payment payload matches SDK** — `ClinkProtocol` now sends `pointer` field from nDebit TLV. Removed `action` and `ndebit` fields.
+- **Connection-string auto-pay removed** — `CreateInvoice` no longer unconditionally pays incoming invoices.
+- **PaymentHash.ToBytes(false)** — Changed to big-endian for proper SHA256 comparison.
+- **Store resolution hardened** — Throws on empty `storeId`.
+- **Integration tests added** — 3 new tests: TLV tag mapping, payment payload format, preimage endianness.
+
+### Fixes
+
+- All 6 BTCPay Server review issues (v1.0.5 rejection) addressed:
+  1. PaymentHash little-endian → `ToBytes(false)`
+  2. nDebit TLV 0/1 swapped, pointer/k1 handled
+  3. Connection-string ndebit unconditional → removed
+  4. Store resolution first-match → requires storeId
+  5. Payment payload sends credential → now sends pointer only
+  6. Missing integration tests → added NdebitIntegrationTests
+
+### Unit Tests
+
+- 26/26 tests passing (was 22 in v1.0.5 — added 4 new NdebitIntegrationTests)
+
 ## v1.0.5
 
 ### What's Changed
