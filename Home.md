@@ -22,7 +22,7 @@ Accept **Bitcoin Lightning** payments on your [BTCPay Server](https://github.com
 - **Configurable** invoice timeout and poll interval
 - **Multiple relay support** for redundancy
 - **Admin configuration page** for store-level settings
-- **Unit tested** — 22 regression tests
+- **Unit tested** — 31 regression tests
 
 ## Requirements
 

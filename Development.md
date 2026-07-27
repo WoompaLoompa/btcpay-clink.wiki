@@ -51,10 +51,10 @@ btcpay-clink/
 │   │   └── ClinkDbContext.cs              # EF Core DbContext
 │   └── BTCPayServer.Plugins.Clink.csproj  # .NET project file
 ├── src/BTCPayServer.Plugins.Clink.Tests/
-│   ├── StoreIsolationTests.cs             # Store isolation regression tests
-│   ├── PayCoreTests.cs                    # PayCore regression tests
-│   ├── Nip44Tests.cs                      # NIP-44 crypto tests
-│   └── Bech32DecoderTests.cs              # Bech32/CLINK format tests
+│   ├── NdebitIntegrationTests.cs            # TLV parsing, payload format, preimage SHA256
+│   ├── Bech32DecoderTests.cs                # Bech32/CLINK format tests
+│   ├── Nip44Tests.cs                        # NIP-44 crypto tests
+│   └── StoreIsolationTests.cs               # Store isolation regression tests
 ├── plugin-env.sh                          # Dev environment setup
 ├── plugin-register.sh                     # Debug registration
 └── submodules/btcpayserver/               # BTCPay Server source
@@ -127,14 +127,14 @@ All Nostr protocol components (secp256k1, NIP-44 encryption, WebSocket relay cli
 
 ### Unit Tests
 
-The test project `BTCPayServer.Plugins.Clink.Tests` contains 19+ regression tests:
+The test project `BTCPayServer.Plugins.Clink.Tests` contains 31 regression tests:
 
 | Test File | Tests | Purpose |
 |-----------|-------|---------|
-| `StoreIsolationTests.cs` | 5 | Store isolation — cross-store access prevention |
-| `PayCoreTests.cs` | 3 | PayCore — fake success prevention |
-| `Nip44Tests.cs` | 5 | NIP-44 v2 encrypt/decrypt round-trip |
-| `Bech32DecoderTests.cs` | 5 | Bech32 format, CLINK TLV parsing |
+| `NdebitIntegrationTests.cs` | 9 | TLV tag mapping (Tag 0/1/2/3), payload format, preimage SHA256, NdebitData optionality |
+| `Bech32DecoderTests.cs` | 6 | Bech32 format, CLINK offer/debit TLV parsing |
+| `Nip44Tests.cs` | 3 | NIP-44 v2 encrypt/decrypt round-trip |
+| `StoreIsolationTests.cs` | 1 | Store isolation — cross-store access prevention |
 
 Run them with:
 

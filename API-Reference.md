@@ -66,7 +66,7 @@ Check if a specific invoice has been paid.
 
 #### POST `/plugins/{storeId}/clink/{invoiceId}/notify-payment`
 
-Record a payment notification for an invoice.
+Record a payment notification for an invoice. Also calls `MarkPaidByBtcpayInvoice()` to settle the invoice in BTCPay Server's InvoiceWatcher.
 
 - **Auth**: `X-Webhook-Secret` header (configured in store settings)
 - **Request Body**:
@@ -91,7 +91,7 @@ Record a payment notification for an invoice.
 
 Store an nDebit string for a customer email. If an invoice ID is provided, attempts auto-payment.
 
-- **Auth**: None
+- **Auth**: `[ValidateAntiForgeryToken]` (CSRF protection via antiforgery token)
 - **Request Body**:
 ```json
 {

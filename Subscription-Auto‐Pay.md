@@ -43,6 +43,7 @@ When a subscription invoice is detected at checkout, a special **Auto-Pay with n
 1. Enter your `ndebit1...` string in the input field
 2. Click **Pay with nDebit**
 3. The plugin:
+   - Validates the antiforgery token (CSRF protection)
    - Stores your nDebit linked to your buyer email
    - Attempts to auto-pay the current invoice
    - Saves the nDebit for future subscription invoices
@@ -105,8 +106,9 @@ When a customer provides their nDebit at checkout:
 
 After auto-payment, the plugin:
 1. Marks the invoice as paid in the `NostrEventStore`
-2. Returns the preimage from the `ClinkProtocol.PayInvoice()` response
-3. BTCPay Server processes the payment normally
+2. Calls `MarkPaidByBtcpayInvoice()` to settle the invoice in BTCPay Server's InvoiceWatcher
+3. Returns the preimage from the `ClinkProtocol.PayInvoice()` response
+4. BTCPay Server processes the payment normally
 
 ## Security Considerations
 

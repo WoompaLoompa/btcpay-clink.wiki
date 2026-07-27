@@ -63,8 +63,8 @@ The plugin detects payment through two mechanisms:
 
 **Server-side polling** (primary):
 - `ClinkLightningClient.GetInvoice()` is called periodically by BTCPay Server
-- `ClinkProtocol.CheckPayment()` subscribes to kind 21001/21002 events from the merchant's relay, looking for a `res: "ok"` response (NIP-44 encrypted)
-- When found, the invoice is marked as paid
+- `ClinkProtocol.CheckPayment()` subscribes to kind 21001/21002 events from the merchant's relay, filtering by the request event ID (`#e` tag), looking for a `res: "ok"` response (NIP-44 encrypted)
+- When found, the invoice is marked as paid and `MarkPaidByBtcpayInvoice()` settles it in BTCPay Server's InvoiceWatcher
 
 **Listener** (alternative):
 - `ClinkInvoiceListener.WaitInvoice()` polls every 3 seconds
