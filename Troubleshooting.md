@@ -53,7 +53,7 @@ grep -a "ClinkLightningClient\|ClinkNostrBridge\|RequestInvoice" /path/to/btcpay
 - Verify the nDebit string starts with `ndebit1`
 - Check that the buyer email matches exactly (case-insensitive)
 - Look for auto-pay errors in BTCPay Server logs
-- Ensure the customer's wallet supports nDebit (currently ShockWallet)
+- Ensure the customer's wallet supports nDebit (currently ShockWallet and BXRD.app)
 
 ## Plugin Not Loading
 

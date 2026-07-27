@@ -184,6 +184,7 @@ Initial release.
 ### Supported Wallets
 
 - ShockWallet (mobile + desktop) — nOffer
+- BXRD.app (web app) — nOffer
 - ZEUS (mobile) — nOffer
 - Amethyst (mobile) — nOffer
 - Lightning.Pub (self-hosted) — nOffer

@@ -19,6 +19,15 @@ ShockWallet is also available as a browser extension. The process is the same:
 2. Navigate to **Receive > CLINK Offer**
 3. Copy the offer string
 
+## BXRD.app (Web App)
+
+[BXRD.app](https://bxrd.app) is a web-based Lightning wallet with CLINK support.
+
+1. Open [BXRD.app](https://bxrd.app) in your browser
+2. Go to your **nOffer** settings
+3. Copy the `noffer1...` string
+4. Paste it into the plugin's **CLINK Offer String** field
+
 ## Lightning.Pub (Self-Hosted)
 
 [Lightning.Pub](https://github.com/nickhazward/Lightning.Pub) is a self-hosted Lightning node with built-in CLINK support.

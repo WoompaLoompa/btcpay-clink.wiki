@@ -1,6 +1,6 @@
 # BTCPay Server CLINK Plugin
 
-Accept **Bitcoin Lightning** payments on your [BTCPay Server](https://github.com/btcpayserver/btcpayserver) via the **[CLINK protocol](https://clinkme.dev)**. Customers pay with [ShockWallet](https://shockwallet.app), [ZEUS](https://zeusln.com), [Amethyst](https://amethyst.social), [Electrum](https://github.com/BareBits/electrum_clink), or any other [CLINK-aware Lightning wallets](https://clinkme.dev/apps.html). All communication flows over [Nostr](https://nostr.com) relays — no web server required for your Lightning node, **no Node.js required**.
+Accept **Bitcoin Lightning** payments on your [BTCPay Server](https://github.com/btcpayserver/btcpayserver) via the **[CLINK protocol](https://clinkme.dev)**. Customers pay with [ShockWallet](https://shockwallet.app), [BXRD.app](https://bxrd.app), [ZEUS](https://zeusln.com), [Amethyst](https://amethyst.social), [Electrum](https://github.com/BareBits/electrum_clink), or any other [CLINK-aware Lightning wallets](https://clinkme.dev/apps.html). All communication flows over [Nostr](https://nostr.com) relays — no web server required for your Lightning node, **no Node.js required**.
 
 ## Quick Start
 
@@ -30,7 +30,7 @@ Accept **Bitcoin Lightning** payments on your [BTCPay Server](https://github.com
 |-------------|---------|
 | [BTCPay Server](https://github.com/btcpayserver/btcpayserver) | v2.4.0+ |
 | .NET SDK | 10.0+ |
-| CLINK-compatible wallet | ShockWallet, Lightning.Pub, ZEUS, or Amethyst |
+| CLINK-compatible wallet | ShockWallet, BXRD.app, Lightning.Pub, ZEUS, or Amethyst |
 
 No Node.js, no native runtime dependencies. The plugin runs entirely within the .NET process.
 
@@ -39,6 +39,7 @@ No Node.js, no native runtime dependencies. The plugin runs entirely within the 
 | Wallet | Platform | nOffer Support | nDebit Support |
 |--------|----------|----------------|----------------|
 | [ShockWallet](https://shockwallet.app) | Mobile + Desktop | ✅ | ✅ |
+| [BXRD.app](https://bxrd.app) | Web App | ✅ | ✅ |
 | [ZEUS](https://zeusln.com) | Mobile | ✅ | ❌ |
 | [Amethyst](https://amethyst.social) | Mobile | ✅ | ❌ |
 | [Lightning.Pub](https://github.com/nickhazward/Lightning.Pub) | Self-hosted | ✅ | ❌ |

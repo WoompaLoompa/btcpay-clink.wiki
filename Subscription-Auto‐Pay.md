@@ -74,6 +74,7 @@ Currently, nDebit is supported by:
 | Wallet | nDebit Support |
 |--------|----------------|
 | [ShockWallet](https://shockwallet.app) (Mobile + Desktop) | ✅ |
+| [BXRD.app](https://bxrd.app) (Web App) | ✅ |
 
 To find your nDebit string in ShockWallet:
 1. Open the ShockWallet browser app
