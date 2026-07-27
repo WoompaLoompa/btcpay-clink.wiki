@@ -1,5 +1,33 @@
 # Changelog
 
+## v1.0.7
+
+### What's Changed
+
+- **TLV tag 3 (k1) support** — `ParseNdebitTlv` handles Tag 3 (`k1` auth token). `NdebitData.K1` field added. `PayInvoiceAsync` includes `k1` in kind-21002 payload when present.
+- **Event-ID correlation** — `CheckPaymentAsync` filters on `#e` (request event ID), matching CLINK SDK behavior.
+- **WaitInvoice deduplication** — Tracks returned invoice IDs to prevent duplicates.
+- **BTCPay settlement integration** — `NotifyPayment` calls `MarkPaidByBtcpayInvoice()` so `InvoiceWatcher` settles invoices.
+- **Checkout Due property fix** — Reads `Due`/`PaymentMethodCurrency` (not nonexistent `Price`). Supports sats and BTC decimal.
+- **Connection-string storeId normalization** — `"storeId"` → `"storeid"` (BTCPay lowercases keys). Falls back to `IScopeProvider`.
+- **nDebit setup page fixed** — Correct route, antiforgery token, InvoiceId passed through hidden input.
+- **StoreNdebit CSRF protection** — `[ValidateAntiForgeryToken]` attribute added.
+- **Test suite rewrite** — 31/31 tests exercising production code paths.
+
+### Fixes
+
+- All 6 BTCPay Server review issues (v1.0.6 rejection) addressed:
+  1. Connection-string key normalization + storeId from authenticated context
+  2. nDebit setup page: wrong route, missing antiforgery, missing InvoiceId
+  3. Session nDebit: TLV tag 3 (k1) ignored, not in kind-21002 payload
+  4. CheckPaymentAsync missing event-ID correlation; WaitInvoice returns duplicates
+  5. Checkout: nonexistent `Price` property; parallel payment doesn't settle BTCPay
+  6. Tests duplicate parser logic; missing preimage SHA256 regression test
+
+### Unit Tests
+
+- 31/31 tests passing (was 26 in v1.0.6 — rewrote NdebitIntegrationTests to test production code paths)
+
 ## v1.0.6
 
 ### What's Changed
