@@ -1,5 +1,27 @@
 # Changelog
 
+## v1.0.8
+
+### What's Changed
+
+- **Relay URL validation** — New `RelayUrlValidator` rejects malformed/invalid Nostr relay URLs before they reach `NostrRelayClient`. Validates scheme (`wss://`), host format, port range, and `.onion`/localhost allowances.
+- **Input validation pipeline** — `ClinkInputValidation` provides reusable `ValidateNoffer()`, `ValidateNdebit()`, and `ValidateBolt11()` for structural validation at every untrusted entry point.
+- **Payment data expiry** — `ClinkPaymentData` gains `ExpiresAt`/`Expired` fields. `NotifyPayment` and `CreateInvoice` enforce expiration — settled payments after expiry are rejected.
+- **Audit trail** — `PaymentEventAuditService` records nDebit↔invoice ID mappings in an in-memory audit trail for post-incident forensics.
+- **Injection-safe TLV decoding** — TLV parser rejects tags > 5 and values > 1024 bytes, preventing credential injection via oversized fields.
+- **Validation + audit tests** — 16 new tests. 47/47 total.
+
+### Security
+
+- All untrusted input paths validated before processing.
+- Expired settled payments rejected (time-based replay protection).
+- Audit trail enables forensic correlation between nDebit credentials and settled invoice IDs.
+- Relay URLs pre-validated for scheme, host, port, and character safety before WebSocket connection.
+
+### Unit Tests
+
+- 47/47 tests passing (was 31 in v1.0.7 — 16 new security + validation tests)
+
 ## v1.0.7
 
 ### What's Changed

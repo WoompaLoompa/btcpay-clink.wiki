@@ -69,6 +69,7 @@ Check if a specific invoice has been paid.
 Record a payment notification for an invoice. Also calls `MarkPaidByBtcpayInvoice()` to settle the invoice in BTCPay Server's InvoiceWatcher.
 
 - **Auth**: `X-Webhook-Secret` header (configured in store settings)
+- **Security**: Rejects payments where invoice has expired (`ClinkPaymentData.ExpiresAt`). Requires preimage SHA256 verification (not just `res: "ok"`).
 - **Request Body**:
 ```json
 {
@@ -91,7 +92,7 @@ Record a payment notification for an invoice. Also calls `MarkPaidByBtcpayInvoic
 
 Store an nDebit string for a customer email. If an invoice ID is provided, attempts auto-payment.
 
-- **Auth**: `[ValidateAntiForgeryToken]` (CSRF protection via antiforgery token)
+- **Auth**: `[ValidateAntiForgeryToken]` (CSRF protection via antiforgery token). Store ownership validated via invoice lookup when `InvoiceId` is supplied.
 - **Request Body**:
 ```json
 {

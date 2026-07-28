@@ -54,7 +54,7 @@ When a customer creates an invoice in BTCPay Server:
 ### Step 2: Customer Payment
 
 1. BTCPay Server displays the Lightning invoice as a QR code
-2. The customer scans the QR with their Lightning wallet (ShockWallet, ZEUS, etc.)
+2. The customer scans the QR with their Lightning wallet (ShockWallet, BXRD.app, ZEUS, etc.)
 3. The customer pays the BOLT11 invoice
 
 ### Step 3: Payment Confirmation
@@ -148,6 +148,40 @@ Maps buyer emails to nDebit strings per store, using BTCPay's `IStoreRepository`
 ## Minimum Invoice Amount
 
 The plugin enforces a minimum of **10 sats** for Lightning invoices. Requests below this threshold will throw an `ArgumentOutOfRangeException`.
+
+## Security Architecture
+
+The plugin implements defense-in-depth across all untrusted input paths:
+
+### Input Validation Pipeline
+
+| Validator | Scope | Rejects |
+|-----------|-------|---------|
+| `RelayUrlValidator` | Nostr relay URLs (from noffer, settings, connection string) | Non-`wss://` schemes, private IPs, invalid hosts, control characters, out-of-range ports |
+| `ClinkInputValidation.ValidateNoffer` | Offer strings | Malformed prefix, wrong length, invalid characters |
+| `ClinkInputValidation.ValidateNdebit` | nDebit credentials | Malformed prefix, invalid characters |
+| `ClinkInputValidation.ValidateBolt11` | BOLT11 invoices | Malformed prefix, invalid characters |
+
+### Store Isolation
+
+- `storeId` is **never** read from connection strings. It is derived from BTCPay Server's authenticated store scope (`IScopeProvider`).
+- All state (`NostrEventStore`, `NdebitRegistry`, `EmailNdebitStore`) uses per-store key prefixes via `IStoreRepository`.
+- A store configured for one store cannot access another store's invoice state or saved nDebit.
+
+### Settlement Verification
+
+- All `MarkPaid` code paths require a verified preimage with SHA256 hash match against the payment hash.
+- A `res: "ok"` Nostr response alone is insufficient for settlement.
+- Expired invoices cannot be settled (time-based replay protection).
+
+### Audit Trail
+
+- `PaymentEventAuditService` records all nDebit↔invoice ID mappings.
+- Enables post-incident forensics: given an nDebit credential, find all invoices it paid (and vice versa).
+
+### Full History
+
+See the [Security Audit](Security-Audit) page for the complete history of all BTCPay Server review rounds and fixes.
 
 ## No External Dependencies
 

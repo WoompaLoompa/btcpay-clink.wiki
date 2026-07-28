@@ -19,10 +19,12 @@ Accept **Bitcoin Lightning** payments on your [BTCPay Server](https://github.com
 - **Payment polling** and automatic status updates
 - **Subscription auto-pay** via nDebit strings ([learn more](Subscription-Auto-Pay))
 - **Store-isolated state** via `IStoreRepository` (no cross-store data leaks)
+- **Input validation** at every untrusted entry point (relay URLs, offer strings, nDebit, BOLT11)
+- **Audit trail** for forensic correlation between nDebit credentials and settled invoices
 - **Configurable** invoice timeout and poll interval
 - **Multiple relay support** for redundancy
 - **Admin configuration page** for store-level settings
-- **Unit tested** — 31 regression tests
+- **Unit tested** — 47 regression tests (security, validation, crypto, store isolation)
 
 ## Requirements
 
@@ -64,6 +66,7 @@ No Node.js, no native runtime dependencies. The plugin runs entirely within the 
 | [Development](Development) | Build, debug, and test the plugin |
 | [API Reference](API-Reference) | HTTP endpoints |
 | [Troubleshooting](Troubleshooting) | Common issues and solutions |
+| [Security Audit](Security-Audit) | BTCPay Server review history and security measures |
 | [Changelog](Changelog) | Version history |
 
 ## License

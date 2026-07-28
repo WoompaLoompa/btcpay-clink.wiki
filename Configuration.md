@@ -34,25 +34,39 @@ type=clink-noffer;noffer=noffer1...;ndebit=ndebit1...
 type=clink-noffer;noffer=noffer1qyz3unz...your-offer-data...;ndebit=ndebit1...your-debit-data...
 ```
 
+**Note**: `storeId` is NOT read from the connection string. The store identity is derived from the authenticated BTCPay Server store context to prevent cross-store access.
+
+## Input Validation
+
+All untrusted input is validated before processing:
+
+| Setting | Validation | Rejects |
+|---------|-----------|---------|
+| **CLINK Offer String** | `ValidateNoffer()` — checks prefix, length, allowed characters | Malformed or truncated strings |
+| **Additional Nostr Relays** | `RelayUrlValidator` — checks scheme (`wss://`), host format, port range, character safety, private IPs | Non-`wss://`, invalid hosts, private IPs, control characters |
+| **nDebit (checkout)** | `ValidateNdebit()` — checks prefix, allowed characters | Malformed credentials |
+| **Connection string** | All of the above | Invalid offer, relay, or nDebit format |
+
 ## Offer String Validation
 
 The configuration page includes a **Validate** button next to the offer string field. It checks:
 
 - Starts with `noffer1`
 - Is at least 60 characters long
+- Contains only valid Bech32 characters
 
 For detailed instructions on generating an offer string, see [Generating a nOffer](Generating-a-noffer).
 
 ## Additional Relays
 
-Adding multiple Nostr relays improves reliability. If the primary relay (embedded in your offer string) is temporarily unavailable, the plugin will use the additional relays.
+Adding multiple Nostr relays improves reliability. If the primary relay (embedded in your offer string) is temporarily unavailable, the plugin will use the additional relays. Each relay undergoes structural validation (`RelayUrlValidator`) before use.
 
 ```
 wss://relay.example.com
 wss://relay2.example.com
 ```
 
-Each relay should be on its own line. The plugin always uses the primary relay from your offer string first, then falls back to additional relays.
+Each relay should be on its own line, starting with `wss://`. The plugin always uses the primary relay from your offer string first, then falls back to additional relays. Relays pointing to private/internal networks are rejected.
 
 ## Timeout Settings
 

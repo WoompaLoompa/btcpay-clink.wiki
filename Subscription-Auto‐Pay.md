@@ -113,11 +113,18 @@ After auto-payment, the plugin:
 
 ## Security Considerations
 
-- nDebit strings are stored per-store, not shared across stores
+- nDebit strings are stored per-store, not shared across stores (store isolation via `IStoreRepository`)
 - Customer emails are used as the lookup key (normalized to lowercase)
 - The nDebit only authorizes payments to the specific merchant relay encoded in the string
 - Each auto-pay call generates a fresh ephemeral Nostr keypair (in-process, pure C#)
 - Customers can revoke access by rotating their nDebit in their wallet
+- Settlement requires cryptographic preimage verification (SHA256), not just `res: "ok"`
+- All nDebit→invoice mappings are recorded in the audit trail for forensic analysis
+- Payments after invoice expiry are rejected (time-based replay protection)
+- nDebit credentials inside NIP-44 encrypted payload only, never in plaintext Nostr tags
+- `[ValidateAntiForgeryToken]` CSRF protection on `StoreNdebit` endpoint
+
+See the [Security Audit](Security-Audit) page for the complete history of all security fixes.
 
 ## Privacy
 

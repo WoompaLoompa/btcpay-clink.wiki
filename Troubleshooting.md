@@ -54,6 +54,23 @@ grep -a "ClinkLightningClient\|ClinkNostrBridge\|RequestInvoice" /path/to/btcpay
 - Check that the buyer email matches exactly (case-insensitive)
 - Look for auto-pay errors in BTCPay Server logs
 - Ensure the customer's wallet supports nDebit (currently ShockWallet and BXRD.app)
+- If using connection string, verify `ndebit` key is lowercase (BTCPay normalizes to lowercase)
+
+## Payment Not Confirming Despite Preimage
+
+**Symptom**: Customer paid but BTCPay invoice stays unpaid.
+
+**Possible Causes**:
+1. **Invoice expired** — Payments after expiry are rejected (security measure)
+2. **Preimage SHA256 mismatch** — Payment hash must use big-endian `ToBytes(false)`
+3. **Relay delay** — Nostr relays may have propagation delay
+4. **Polling interval too high** — Default 5000ms may be too slow
+
+**Solutions**:
+- Check invoice creation time vs current time (default timeout: 600s)
+- Add additional relays in the configuration for redundancy
+- Reduce the **Poll Interval** setting (e.g., to 2000ms)
+- Check BTCPay Server logs for "expired" or "preimage" errors
 
 ## Plugin Not Loading
 
@@ -95,3 +112,7 @@ Enable verbose logging by setting the log level for CLINK namespaces:
 ```
 
 Add this to `appsettings.dev.json` or `appsettings.json` for development/debugging.
+
+## Security Audit Reference
+
+For a complete history of all BTCPay Server review rounds, security fixes, and unit test coverage, see the [Security Audit](Security-Audit) page.

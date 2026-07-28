@@ -127,10 +127,14 @@ All Nostr protocol components (secp256k1, NIP-44 encryption, WebSocket relay cli
 
 ### Unit Tests
 
-The test project `BTCPayServer.Plugins.Clink.Tests` contains 31 regression tests:
+The test project `BTCPayServer.Plugins.Clink.Tests` contains 47 regression tests:
 
 | Test File | Tests | Purpose |
 |-----------|-------|---------|
+| `RelayUrlValidatorTests.cs` | 12 | Relay URL validation — scheme, host, port, private IP blocking |
+| `ClinkInputValidationTests.cs` | 1 | Input validation pipeline — noffer, ndebit, BOLT11 formats |
+| `TlvSecurityTests.cs` | 2 | TLV bounds — overflow tags, oversized values |
+| `PaymentDataExpiryTests.cs` | 1 | Payment data expiry — expired settlement rejection |
 | `NdebitIntegrationTests.cs` | 9 | TLV tag mapping (Tag 0/1/2/3), payload format, preimage SHA256, NdebitData optionality |
 | `Bech32DecoderTests.cs` | 6 | Bech32 format, CLINK offer/debit TLV parsing |
 | `Nip44Tests.cs` | 3 | NIP-44 v2 encrypt/decrypt round-trip |
@@ -139,7 +143,13 @@ The test project `BTCPayServer.Plugins.Clink.Tests` contains 31 regression tests
 Run them with:
 
 ```bash
+# Run all 47 tests
 dotnet test src/BTCPayServer.Plugins.Clink.Tests
+
+# Run specific test categories
+dotnet test --filter "FullyQualifiedName~RelayUrlValidatorTests"
+dotnet test --filter "FullyQualifiedName~SecurityTests"
+dotnet test --filter "FullyQualifiedName~TLV"
 ```
 
 ### Manual Testing
@@ -236,9 +246,22 @@ The original v1.0.1–v1.0.3 used a Node.js bridge process (`clink-bridge.bundle
 3. **In-process performance** — no IPC overhead, no process spawning
 4. **Simplified deployment** — single DLL, no extracted temp scripts
 
+### Security Architecture
+
+See the [Security Audit](Security-Audit) page for the complete history of all BTCPay Server review rounds.
+
+Key principles:
+- All untrusted input is validated before processing (relay URLs, offer strings, nDebit, BOLT11)
+- `storeId` is derived from authenticated store context, never from user-supplied connection strings
+- Settlement requires cryptographic preimage verification (SHA256), not just `res: "ok"`
+- nDebit credentials are inside NIP-44 encrypted payloads only, never in plaintext event tags
+- Payment data expiry prevents time-based replay attacks
+- Audit trail records all nDebit→invoice mappings for forensics
+
 ### Store Isolation
 
 All state (Nostr events, nDebit registrations, email mappings) is stored via `IStoreRepository` with per-store key prefixes. This ensures:
 - No cross-store invoice access
 - No cross-store nDebit usage
 - Proper tenant isolation in multi-store deployments
+- `storeId` bound server-side to the authenticated BTCPay store context
