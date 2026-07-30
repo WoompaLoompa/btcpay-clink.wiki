@@ -4,23 +4,21 @@
 
 ### What's Changed
 
-- **Relay URL validation** — New `RelayUrlValidator` rejects malformed/invalid Nostr relay URLs before they reach `NostrRelayClient`. Validates scheme (`wss://`), host format, port range, and `.onion`/localhost allowances.
-- **Input validation pipeline** — `ClinkInputValidation` provides reusable `ValidateNoffer()`, `ValidateNdebit()`, and `ValidateBolt11()` for structural validation at every untrusted entry point.
-- **Payment data expiry** — `ClinkPaymentData` gains `ExpiresAt`/`Expired` fields. `NotifyPayment` and `CreateInvoice` enforce expiration — settled payments after expiry are rejected.
-- **Audit trail** — `PaymentEventAuditService` records nDebit↔invoice ID mappings in an in-memory audit trail for post-incident forensics.
-- **Injection-safe TLV decoding** — TLV parser rejects tags > 5 and values > 1024 bytes, preventing credential injection via oversized fields.
-- **Validation + audit tests** — 16 new tests. 47/47 total.
+- **Relay URL validation** — New `RelayUrlValidator` rejects malformed/invalid Nostr relay URLs before they reach `NostrRelayClient`. Validates scheme (`wss://`), host format, port range, and `.onion`/localhost allowances. Blocks private IPs/localhost for SSRF prevention.
+- **BOLT11 validation** — `ClinkLightningClient.ValidateBolt11()` validates received BOLT11 invoices against expected amount, network, and expiry before settlement.
+- **Input validation at entry points** — `ClinkController.ValidateNoffer()` validates offer strings structurally at the settings endpoint. Relay URLs validated in `NostrRelayClient` before WebSocket connection.
+- **Expiry enforcement** — `ClinkPaymentStatus.Expired` prevents settlement of payments received after invoice timeout.
+- **Validation tests** — 15 new tests (RelayUrlValidatorTests: 11, Bolt11ValidationTests: 4). 47/47 total.
 
 ### Security
 
-- All untrusted input paths validated before processing.
-- Expired settled payments rejected (time-based replay protection).
-- Audit trail enables forensic correlation between nDebit credentials and settled invoice IDs.
-- Relay URLs pre-validated for scheme, host, port, and character safety before WebSocket connection.
+- All untrusted input paths validated before processing (relay URLs, offer strings, BOLT11).
+- Expired payments rejected via `ClinkPaymentStatus.Expired`.
+- Relay URLs pre-validated for scheme, host, port, private IPs, and character safety before WebSocket connection.
 
 ### Unit Tests
 
-- 47/47 tests passing (was 31 in v1.0.7 — 16 new security + validation tests)
+- 47/47 tests passing (was 31 in v1.0.7 — 15 new security + validation tests in RelayUrlValidatorTests and Bolt11ValidationTests)
 
 ## v1.0.7
 

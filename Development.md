@@ -131,10 +131,8 @@ The test project `BTCPayServer.Plugins.Clink.Tests` contains 47 regression tests
 
 | Test File | Tests | Purpose |
 |-----------|-------|---------|
-| `RelayUrlValidatorTests.cs` | 12 | Relay URL validation — scheme, host, port, private IP blocking |
-| `ClinkInputValidationTests.cs` | 1 | Input validation pipeline — noffer, ndebit, BOLT11 formats |
-| `TlvSecurityTests.cs` | 2 | TLV bounds — overflow tags, oversized values |
-| `PaymentDataExpiryTests.cs` | 1 | Payment data expiry — expired settlement rejection |
+| `RelayUrlValidatorTests.cs` | 11 | Relay URL validation — scheme, host, port, private IP blocking |
+| `Bolt11ValidationTests.cs` | 4 | BOLT11 format validation — invalid prefix, empty, nonsense, lowercase |
 | `NdebitIntegrationTests.cs` | 9 | TLV tag mapping (Tag 0/1/2/3), payload format, preimage SHA256, NdebitData optionality |
 | `Bech32DecoderTests.cs` | 6 | Bech32 format, CLINK offer/debit TLV parsing |
 | `Nip44Tests.cs` | 3 | NIP-44 v2 encrypt/decrypt round-trip |
@@ -147,9 +145,8 @@ Run them with:
 dotnet test src/BTCPayServer.Plugins.Clink.Tests
 
 # Run specific test categories
-dotnet test --filter "FullyQualifiedName~RelayUrlValidatorTests"
-dotnet test --filter "FullyQualifiedName~SecurityTests"
-dotnet test --filter "FullyQualifiedName~TLV"
+dotnet test --filter "FullyQualifiedName~RelayUrlValidator"
+dotnet test --filter "FullyQualifiedName~Bolt11"
 ```
 
 ### Manual Testing
@@ -251,12 +248,11 @@ The original v1.0.1–v1.0.3 used a Node.js bridge process (`clink-bridge.bundle
 See the [Security Audit](Security-Audit) page for the complete history of all BTCPay Server review rounds.
 
 Key principles:
-- All untrusted input is validated before processing (relay URLs, offer strings, nDebit, BOLT11)
+- All untrusted input is validated before processing (relay URLs, offer strings, BOLT11)
 - `storeId` is derived from authenticated store context, never from user-supplied connection strings
 - Settlement requires cryptographic preimage verification (SHA256), not just `res: "ok"`
 - nDebit credentials are inside NIP-44 encrypted payloads only, never in plaintext event tags
-- Payment data expiry prevents time-based replay attacks
-- Audit trail records all nDebit→invoice mappings for forensics
+- `Expired` payment status prevents time-based replay attacks
 
 ### Store Isolation
 

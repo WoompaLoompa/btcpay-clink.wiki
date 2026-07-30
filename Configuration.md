@@ -42,10 +42,10 @@ All untrusted input is validated before processing:
 
 | Setting | Validation | Rejects |
 |---------|-----------|---------|
-| **CLINK Offer String** | `ValidateNoffer()` — checks prefix, length, allowed characters | Malformed or truncated strings |
-| **Additional Nostr Relays** | `RelayUrlValidator` — checks scheme (`wss://`), host format, port range, character safety, private IPs | Non-`wss://`, invalid hosts, private IPs, control characters |
-| **nDebit (checkout)** | `ValidateNdebit()` — checks prefix, allowed characters | Malformed credentials |
-| **Connection string** | All of the above | Invalid offer, relay, or nDebit format |
+| **CLINK Offer String** | `ValidateNoffer()` controller endpoint — checks prefix, length, allowed characters | Malformed or truncated strings |
+| **Additional Nostr Relays** | `RelayUrlValidator.Validate()` — checks scheme (`wss://`), host format, port range, character safety, private IPs | Non-`wss://`, invalid hosts, private IPs, control characters |
+| **BOLT11 (invoice receipt)** | `ClinkLightningClient.ValidateBolt11()` — checks prefix, amount, network, expiry | Malformed invoices, amount mismatch, wrong network |
+| **Connection string** | Relay validation on `relays` key, BOLT11 validation on receipts | Invalid relay or invoice format |
 
 ## Offer String Validation
 

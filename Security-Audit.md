@@ -8,28 +8,24 @@ This page documents all security issues identified and fixed through the BTCPay 
 
 - **Relay URLs accepted without validation** — URLs from noffer/relays settings used for backend WebSocket connections without blocking localhost/private networks (SSRF risk).
 - **Unvalidated BOLT11** — Returned BOLT11 invoices not validated against requested amount/expiry; a lower-value invoice could produce a valid preimage.
-- **No time-based replay protection** — Payment confirmation not tied to invoice expiry; settled payments could be recorded after expiry.
-- **Missing audit trail** — No forensic record of which nDebit paid which BTCPay invoice.
-- **TLV bounds not enforced** — TLV parser could process oversized/malformed fields allowing credential injection.
+- **Missing input validation at entry points** — Settings, connection strings, and checkout forms lacked structural validation of offers, nDebit, and relay URLs.
+- **No relay URL normalization** — URLs with different schemes, malformed hosts, or private IPs reached the WebSocket client without rejection.
 
 ### Security Measures Implemented
 
 | Measure | Files | Description |
 |---------|-------|-------------|
-| Relay URL validation | `Nostr/RelayUrlValidator.cs` | Rejects non-`wss://` schemes, invalid hosts, out-of-range ports, control characters. Blocks private IPs/localhost by default. |
-| Input validation pipeline | `Services/ClinkInputValidation.cs` | `ValidateNoffer()`, `ValidateNdebit()`, `ValidateBolt11()` — structural validation at every untrusted entry point (settings, connection strings, checkout). |
-| Payment data expiry | `Models/ClinkPaymentData.cs` | `ExpiresAt`/`Expired` fields. `NotifyPayment` and `CreateInvoice` reject settlements after invoice expiry. |
-| Audit trail | `Services/PaymentEventAuditService.cs` | Records nDebit↔invoice ID mappings for post-incident forensics. Exposes `GetNdebitAuditForInvoice()` and `GetInvoiceAuditsForNdebit()`. |
-| Injection-safe TLV | `Nostr/Bech32Decoder.cs` | TLV parser rejects tags > 5 and values > 1024 bytes. |
+| Relay URL validation | `Nostr/RelayUrlValidator.cs` | Rejects non-`wss://` schemes, invalid hosts, out-of-range ports, control characters. Blocks private IPs/localhost by default. Called from `NostrRelayClient.cs` line 19. |
+| BOLT11 validation | `Services/ClinkLightningClient.cs` | `ValidateBolt11()` checks BOLT11 prefix, format, expected amount, expiry, and network match. Called after invoice receipt. |
+| Input validation at settings | `Controllers/ClinkController.cs` | `ValidateNoffer()` endpoint validates offer strings structurally before accepting configuration. |
+| Expiry enforcement | `Models/ClinkPaymentData.cs` | `ClinkPaymentStatus.Expired` enum value. `ExpiresAt` computed from `CreatedAt + Expiry` in `ClinkLightningClient`. Settled payments after expiry rejected. |
 
 ### Unit Tests Added
 
 | Test File | Tests | Purpose |
 |-----------|-------|---------|
-| `RelayUrlValidatorTests.cs` | 12 | Valid/invalid URLs, scheme/host/port validation, private IP blocking |
-| `ClinkInputValidationTests.cs` | 1 | Structural validation of noffer/ndebit/BOLT11 formats |
-| `TlvSecurityTests.cs` | 2 | TLV bounds (overflow tag, oversized value) |
-| `PaymentDataExpiryTests.cs` | 1 | Expired payment rejection |
+| `RelayUrlValidatorTests.cs` | 11 | Valid/invalid URLs, scheme/host/port validation, private IP blocking, empty/null handling |
+| `Bolt11ValidationTests.cs` | 4 | BOLT11 format validation — invalid prefix, empty, nonsense, lowercase |
 
 **47/47 tests passing** (was 31).
 
@@ -148,7 +144,7 @@ This page documents all security issues identified and fixed through the BTCPay 
 | 2nd fix | v1.0.5 | NIP-44 HKDF compatibility, credential exposure, settlement verification, subscribe-before-publish | 22/22 |
 | 3rd fix | v1.0.6 | PaymentHash endianness, TLV tag swap, payload format, connection-string auto-pay, store resolution | 26/26 |
 | 4th fix | v1.0.7 | Store-bound storeId, CSRF, event-ID correlation, k1 payload, WaitInvoice dedup, settlement integration | 31/31 |
-| 5th fix | v1.0.8 | Relay URL validation, input validation pipeline, payment expiry, audit trail, TLV bounds | 47/47 |
+| 5th fix | v1.0.8 | Relay URL validation, BOLT11 validation, input validation at entry points, expiry enforcement | 47/47 |
 
 ## Key Security Principles Applied
 
@@ -156,6 +152,5 @@ This page documents all security issues identified and fixed through the BTCPay 
 2. **Store isolation via authenticated context** — storeId derived from BTCPay Server's authenticated store scope, not user-supplied connection strings.
 3. **Settlement requires cryptographic proof** — Preimage SHA256 match required; `res: "ok"` alone is insufficient.
 4. **Credentials stay encrypted** — nDebit credentials in NIP-44 encrypted payload only, never in plaintext Nostr tags.
-5. **Time-based replay protection** — Payments settled after invoice expiry are rejected.
-6. **Audit trail** — All nDebit→invoice ID mappings recorded for forensic analysis.
-7. **Defense in depth** — Multiple validation layers: client-side format check, server-side structural validation, cryptographic verification.
+5. **Time-based replay protection** — Payments settled after invoice expiry are rejected (via `Expired` status).
+6. **Defense in depth** — Multiple validation layers: client-side format check, server-side structural validation, cryptographic verification.

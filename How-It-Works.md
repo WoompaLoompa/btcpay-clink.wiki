@@ -157,10 +157,9 @@ The plugin implements defense-in-depth across all untrusted input paths:
 
 | Validator | Scope | Rejects |
 |-----------|-------|---------|
-| `RelayUrlValidator` | Nostr relay URLs (from noffer, settings, connection string) | Non-`wss://` schemes, private IPs, invalid hosts, control characters, out-of-range ports |
-| `ClinkInputValidation.ValidateNoffer` | Offer strings | Malformed prefix, wrong length, invalid characters |
-| `ClinkInputValidation.ValidateNdebit` | nDebit credentials | Malformed prefix, invalid characters |
-| `ClinkInputValidation.ValidateBolt11` | BOLT11 invoices | Malformed prefix, invalid characters |
+| `RelayUrlValidator.Validate` | Nostr relay URLs (from noffer, settings, connection string) | Non-`wss://` schemes, private IPs, invalid hosts, control characters, out-of-range ports |
+| `ClinkController.ValidateNoffer` | Offer strings | Malformed prefix, wrong length, invalid characters |
+| `ClinkLightningClient.ValidateBolt11` | BOLT11 invoices | Malformed prefix, amount mismatch, wrong network, invalid expiry |
 
 ### Store Isolation
 
@@ -174,10 +173,11 @@ The plugin implements defense-in-depth across all untrusted input paths:
 - A `res: "ok"` Nostr response alone is insufficient for settlement.
 - Expired invoices cannot be settled (time-based replay protection).
 
-### Audit Trail
+### Payment Status Tracking
 
-- `PaymentEventAuditService` records all nDebit↔invoice ID mappings.
-- Enables post-incident forensics: given an nDebit credential, find all invoices it paid (and vice versa).
+- Invoices have a `ClinkPaymentStatus` enum: `Pending`, `InvoiceGenerated`, `Paid`, `Expired`, `Failed`
+- `Expired` status prevents settlement of payments received after invoice timeout
+- `ExpiresAt` is computed from `CreatedAt + Expiry` in `ClinkLightningClient`
 
 ### Full History
 

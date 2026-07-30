@@ -119,8 +119,7 @@ After auto-payment, the plugin:
 - Each auto-pay call generates a fresh ephemeral Nostr keypair (in-process, pure C#)
 - Customers can revoke access by rotating their nDebit in their wallet
 - Settlement requires cryptographic preimage verification (SHA256), not just `res: "ok"`
-- All nDebit→invoice mappings are recorded in the audit trail for forensic analysis
-- Payments after invoice expiry are rejected (time-based replay protection)
+- Payments after invoice expiry are rejected (`Expired` status)
 - nDebit credentials inside NIP-44 encrypted payload only, never in plaintext Nostr tags
 - `[ValidateAntiForgeryToken]` CSRF protection on `StoreNdebit` endpoint
 
