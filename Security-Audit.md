@@ -2,6 +2,38 @@
 
 This page documents all security issues identified and fixed through the BTCPay Server plugin review process, organized by review round.
 
+## v1.0.9 — Reviewer Round 2 (4 findings)
+
+### Issues Found
+
+- **Payment settlement not reliable / client-trusted** — Store resolution depended on the request `HttpContext`, while BTCPay detects Lightning payments in a background listener (no `HttpContext`). The browser-generated invoice also never provided its preimage to the server, and the UI recorded paid status before proof was verified.
+- **StoreNdebit still anonymous / misbound** — `StoreNdebit` accepted anonymous writes with an `InvoiceId`, and `BuyerEmail` was not bound to the invoice customer or a validated subscription session, permitting cross-customer nDebit overwrites and credential misbinding.
+- **DNS-based SSRF bypass** — Relay validation only checked hostname *strings*; a hostname resolving to a private/internal address still reached the WebSocket client, leaving an SSRF path for store administrators on multi-tenant instances.
+- **BOLT11 amount mismatch** — Validation accepted an invoice whose amount was lower than requested while reporting the requested amount to BTCPay.
+
+### Security Measures Implemented
+
+| Measure | Files | Description |
+|---------|-------|-------------|
+| Server-issued invoice + verified settlement | `Services/ClinkLightningClient.cs` | `CreateInvoice` requests the BOLT11 from the bridge and stores it server-side; `GetInvoice`/`GetPayment`/`WaitInvoice` resolve records globally (no `HttpContext`), optionally poll `CheckPayment`, and `MarkPaid` only after server-side preimage verification against the stored invoice. |
+| Global Nostr event store | `Services/NostrEventStore.cs` | Backed by `ISettingsRepository`; every record carries its owning `StoreId`; nullable storeId lookups resolve globally while non-null lookups enforce store ownership; mutations serialized via `SemaphoreSlim`. |
+| Session-bound nDebit setup | `Controllers/ClinkController.cs` | `StoreNdebit` requires a validated `PortalSessionId` (unexpired, store-owned, subscriber→customer→identity resolved) on the anonymous path; `BuyerEmail` is resolved server-side; with an `InvoiceId` the invoice must exist in the store, its customer email must match, and the session must link to the subscriber. |
+| DNS-resolving relay validation | `Nostr/RelayUrlValidator.cs`, `Nostr/NostrRelayClient.cs` | `ValidateAsync` resolves hostnames and rejects if **any** resolved address is private/reserved (IPv4 10/8, 172.16/12, 192.168/16, 169.254/16, 100.64/10, 127/8, 224+/240+, TEST-NET, 198.18/15; IPv6 fc00::/7, fe80::/10, multicast, ::, 2001:db8::/32). Unresolvable hosts throw. Awaited in `ConnectAsync`. |
+| Exact BOLT11 enforcement | `Services/ClinkLightningClient.cs` | `ValidateBolt11` parses with the store's network (validates hrp), requires the amount to exactly match requested sats (lower and higher rejected), and rejects already-expired or unreasonably far-future expiries. |
+
+### Unit Tests Added
+
+| Test File | Tests | Purpose |
+|-----------|-------|---------|
+| `Bolt11ValidationTests.cs` | +7 | Exact amount accepted; lower/higher amount rejected; wrong network (`lntb`) rejected; already-expired rejected; far-future expiry rejected |
+| `Bolt11TestInvoiceBuilder.cs` | — | Builds real signed BOLT11 invoices (minimal-word integer expiry, per BOLT #11) for deterministic amount/network/expiry boundary tests |
+| `StoreIsolationTests.cs` | +3 | Null-storeId global resolution; cross-store overwrite rejection; scoped `GetAll` isolation |
+| `RelayUrlValidatorTests.cs` | rewritten | DNS-resolving validation with a fake resolver — public relay accepted; loopback/private/link-local/CGNAT/multicast/unresolvable rejected |
+
+**62/62 tests passing** (was 47 in v1.0.8).
+
+---
+
 ## v1.0.8 — Security Hardening
 
 ### Issues Found

@@ -1,5 +1,27 @@
 # Changelog
 
+## v1.0.9
+
+### What's Changed
+
+- **Server-issued invoice & verified settlement** — The browser no longer generates the Lightning invoice. `ClinkLightningClient.CreateInvoice` requests the BOLT11 from the bridge and stores it server-side; paid status is recorded only after the preimage is verified against the stored invoice (or a server-side `CheckPayment` poll in `GetInvoice`/`WaitInvoice`). Settlement works from BTCPay's background `LightningListener` with no request `HttpContext`.
+- **Global Nostr event store** — `NostrEventStore` is now backed by `ISettingsRepository` and every record carries its owning `StoreId`, so payment detection and settlement resolve invoices across stores without an HTTP scope, while store-isolation checks remain enforced wherever a store is known.
+- **Session-bound nDebit setup** — `StoreNdebit` no longer trusts a client-supplied `BuyerEmail`. The anonymous path requires a validated `PortalSessionId` (unexpired, store-owned, subscriber→customer→identity resolved); the email is resolved server-side from the subscription customer. With an `InvoiceId`, the invoice must exist in the store, its customer email must match, and the session must link to the subscriber.
+- **DNS-resolving relay SSRF validation** — `RelayUrlValidator.ValidateAsync` resolves relay hostnames and rejects the URL if **any** resolved address is private, loopback, link-local, CGNAT, multicast, or reserved (IPv4 and IPv6). Literal private IPs and loopback hosts are also rejected. `NostrRelayClient.ConnectAsync` awaits validation.
+- **Exact BOLT11 enforcement** — `ValidateBolt11` parses with the store's network (validates the hrp prefix), requires the invoice amount to **exactly** match the requested sats (lower *and* higher amounts are rejected), and rejects invoices that are already expired or that expire unreasonably far in the future.
+- **Checkout view hardened** — `ClinkCheckoutPayment.cshtml` renders a server-issued BOLT11 (from `CheckoutModel.Address`) and polls the server-verified invoice status endpoint; it no longer contains inline payment runtime or client-trusted paid state.
+
+### Security
+
+- Payment settlement no longer depends on the request `HttpContext` or on client-reported status; the preimage must prove payment server-side.
+- nDebit credential binding requires a validated subscription session; `BuyerEmail` is server-resolved and cross-customer invoice overwrites are blocked.
+- Relay hostnames are resolved and every resolved address is checked, closing the DNS-rebinding/private-address SSRF path for multi-tenant instances.
+- Invoices presented or credited to BTCPay must carry the exact requested amount, the correct network, and a usable expiry.
+
+### Unit Tests
+
+- 62/62 tests passing (was 47 in v1.0.8 — new BOLT11 boundary tests: exact amount accepted, lower/higher amount rejected, wrong-network rejected, already-expired and far-future expiry rejected, plus store-isolation and DNS-relay regression tests).
+
 ## v1.0.8
 
 ### What's Changed
