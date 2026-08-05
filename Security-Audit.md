@@ -2,6 +2,35 @@
 
 This page documents all security issues identified and fixed through the BTCPay Server plugin review process, organized by review round.
 
+## v1.1.0 — Reviewer Round 3 (4 findings)
+
+### Issues Found
+
+- **Delayed receipts lost** — Payment detection used short-lived per-request Nostr subscriptions. An ephemeral receipt that arrived outside the request window (common for subscription renewals and checkout pages that close after rendering) was never observed, so valid payments went unreported.
+- **Internal settlement reported as failure** — A valid `{"res":"ok"}` settlement without a preimage (same-node ledger transfer) was treated as a payment failure, and a non-`Ok` path still `MarkPaid`'d stored invoices.
+- **Background store resolution & global OrderId mapping** — `CreateInvoice` resolved the store only from the request `HttpContext`, while subscription invoice creation and payment-prompt regeneration run in the background; the merchant `OrderId`→invoice mapping was global, so a crafted duplicate `OrderId` from another store could overwrite the binding.
+- **Third-party QR endpoint** — The checkout sent the full BOLT11 to `api.qrserver.com` and trusted the returned image, leaking invoice data to a third party and depending on a remote service.
+
+### Security Measures Implemented
+
+| Measure | Files | Description |
+|---------|-------|-------------|
+| Persistent receipt subscriptions | `Services/ClinkReceiptMonitor.cs` (new), `nostr/NostrRelayClient.cs` | Background `HostedService` keeps one long-lived subscription per relay (`#p` filters covering all outstanding invoices), with 30s resubscribe overlap (`SubscribePersistentAsync`/`UnsubscribeAsync`/`WaitClosedAsync`). Receipts arriving outside any request window are still captured. |
+| Internal settlement = paid, preimage still verified | `Services/ClinkLightningClient.cs`, `Services/ClinkReceiptMonitor.cs`, `Controllers/ClinkController.cs` | A NIP-44-decryptable `{"res":"ok"}` receipt without a preimage is accepted as paid (authenticity proven by decryption with the invoice's ephemeral key); when a preimage is present `VerifyPreimage` always gates settlement. Non-`Ok` paths have no `MarkPaid` side effects. |
+| Store resolution for background flows | `Services/StoreNofferRegistry.cs` (new), `Services/ClinkLightningClient.cs` | noffer→storeId registry seeded from all stores' `ClinkSettings` + learned at runtime; `GetValidatedStoreIdAsync` falls back to it when no HTTP scope is present. The connection string still never carries a storeId. |
+| Store-scoped OrderId mapping | `Services/NostrEventStore.cs` | `BtcpayLink` keys become `storeId\nbtcpayInvoiceId`; cross-store writes rejected, store-scoped reads isolated, background listener scans suffix with a null storeId. |
+| Local QR generation | `Views/Clink/ClinkCheckoutPayment.cshtml`, `Resources/js/clink-payment.js` | QR PNG generated locally via `QRCoder` and served as a `data:image/png;base64,...` URI; `QR_API`/`qrserver` removed from client code and markup. |
+
+### Unit Tests Added
+
+| Test File | Tests | Purpose |
+|-----------|-------|---------|
+| `SecondReviewIntegrationTests.cs` | 13 | Relay plan covers outstanding invoices per relay; delayed receipt with preimage marks paid; internal settlement (no preimage) accepted in `GetInvoice`/`PayCore`/monitor; verified preimage accepted; mismatched preimage rejected; background `CreateInvoice` without scope (resolved + unresolved noffer); cross-store duplicate OrderId isolation; cross-store link rejection; store-scoped read isolation |
+
+**75/75 tests passing** (was 62 in v1.0.9).
+
+---
+
 ## v1.0.9 — Reviewer Round 2 (4 findings)
 
 ### Issues Found
@@ -177,6 +206,8 @@ This page documents all security issues identified and fixed through the BTCPay 
 | 3rd fix | v1.0.6 | PaymentHash endianness, TLV tag swap, payload format, connection-string auto-pay, store resolution | 26/26 |
 | 4th fix | v1.0.7 | Store-bound storeId, CSRF, event-ID correlation, k1 payload, WaitInvoice dedup, settlement integration | 31/31 |
 | 5th fix | v1.0.8 | Relay URL validation, BOLT11 validation, input validation at entry points, expiry enforcement | 47/47 |
+| 6th fix | v1.0.9 | Global event store, server-issued invoice + verified settlement, session-bound nDebit, DNS SSRF, exact BOLT11 | 62/62 |
+| 7th fix | v1.1.0 | Persistent receipt subscriptions, internal settlement, background store resolution, store-scoped OrderIds, local QR | 75/75 |
 
 ## Key Security Principles Applied
 

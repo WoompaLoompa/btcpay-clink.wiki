@@ -1,5 +1,25 @@
 # Changelog
 
+## v1.1.0
+
+### What's Changed
+
+- **Persistent receipt subscriptions** — A new background `ClinkReceiptMonitor` keeps one long-lived Nostr subscription per relay (keyed by `#p` ephemeral fromPub filters for all outstanding invoices) instead of relying on short-lived per-request subscriptions. A receipt that arrives after the request that issued the BOLT11 has completed is still captured. Subscriptions are re-opened every 30s with overlap (subscribe-before-unsubscribe), so no window is ever unsubscribed.
+- **Internal settlements treated as paid** — A NIP-44-decryptable `{"res":"ok"}` receipt without a preimage is now accepted as paid: a debit and the merchant on the same CLINK node settle as a ledger transfer with no Lightning preimage. The preimage, when present, is always verified against the stored invoice via `VerifyPreimage`. Applied in `GetInvoice`, `WaitInvoice`, `PayCore`, `ClinkReceiptMonitor`, and the `StoreNdebit` auto-pay branch.
+- **Background store resolution** — Invoice creation from background services (subscription renewals, payment-prompt regeneration) now resolves the store without an HTTP request scope. A new `StoreNofferRegistry` maps noffer→storeId, seeded from all stores' `ClinkSettings` and learned at runtime from authenticated `Configure`/`CreateInvoice` flows. The connection string still never carries a storeId.
+- **Store-scoped OrderId→invoice mapping** — The merchant `OrderId`→invoice binding is keyed per store (`storeId\nbtcpayInvoiceId`). A duplicate or crafted `OrderId` from another store can no longer overwrite this store's mapping; store-scoped reads never resolve another store's binding, while the background listener still scans across stores.
+- **Local QR generation** — The checkout no longer sends the BOLT11 to `api.qrserver.com` or trusts a remote image. The QR code (PNG) is generated locally in the checkout view with `QRCoder` and served as a `data:image/png;base64,...` URI via `data-qr-src`. The third-party `QR_API` dependency and its CSP/network exposure are gone.
+
+### Security
+
+- Receipt authenticity for internal settlements is proven by successful NIP-44 decryption with the invoice's ephemeral key (only the merchant node can produce it); preimages, when present, are always checked server-side.
+- The Nostr relay, ephemeral keys, and plaintext are never routed through a third-party QR/imaging endpoint; QR rendering is fully local.
+- Cross-store `OrderId` collisions are impossible; store isolation is enforced on every write and read that has a store context.
+
+### Unit Tests
+
+- 75/75 tests passing (was 62 in v1.0.9 — new `SecondReviewIntegrationTests`: delayed receipts via the monitor's relay plan, internal-settlement accepted in `GetInvoice`/`PayCore`/monitor, verified-preimage accepted, mismatched preimage rejected, background `CreateInvoice` without scope, cross-store duplicate OrderId isolation).
+
 ## v1.0.9
 
 ### What's Changed
