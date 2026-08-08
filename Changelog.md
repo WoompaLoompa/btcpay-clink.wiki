@@ -1,5 +1,36 @@
 # Changelog
 
+## v1.2.0
+
+### What's Changed
+
+- **Real nDebit payment path** — `ClinkProtocol.ComputeRelays` decodes a credential by its own HRP (`ndebit1` → `DecodeNdebit`, otherwise → `DecodeNoffer`). A real nDebit was previously mis-decoded as a noffer, so the first nDebit payment would fail before contacting a relay. `CreateRelayClient()` and the crypto/encoding seams are overridable so integration tests exercise the production round trip.
+- **Invoice identity, not OrderId** — `ClinkLightningClient` parses the merchant `OrderId` from the invoice description (`Order ID: …`) and stores it as an `OrderId` field, distinct from the invoice id. `ResolveBtcpayInvoiceAsync` looks up the **real BTCPay invoice** via a store-scoped `InvoiceQuery` (`StoreId` + `OrderId`) and returns `ResolvedBtcpayInvoice { Id, BuyerEmail }`. Auto-pay requires a resolved invoice and authorizes the nDebit mandate with the server-resolved **buyer email**; unresolved invoices fail closed. `NostrEventStore.GetByOrderId(storeId, orderId)` resolves the newest record within a single store; the `BtcpayLink` binding is resolved lazily by `OrderId` per store.
+- **Same-node internal settlement proof** — A preimage-less `{"res":"ok"}` is accepted as an internal settlement only when the paying nDebit's node provably matches the merchant noffer's node (`IsSameNodeAsMerchant`). A preimage-less `ok` from any other node is rejected with a warning. Preimages, when present, are always verified against the stored invoice.
+- **Atomic first-filter `#p`** — `ClinkReceiptMonitor`'s `RelaySession` is constructed with its initial fromPubs, so the first subscription filter already carries the `#p` ephemeral fromPub tags. No `#p: []` interval exists during which a fast receipt could be missed.
+- **Fail-closed noffer registry** — `StoreNofferRegistry` now maps a noffer to the **set** of storeIds using it. A shared noffer no longer resolves to the last writer; background flows throw (fail closed) until the store ambiguity is resolved.
+
+### Security
+
+- Settlement authenticity is tied to the real BTCPay invoice: only a store-scoped `StoreId`+`OrderId` lookup can authorize a payment, and the buyer email is server-resolved — a client-supplied email or OrderId alone cannot authorize a mandate.
+- Preimage-less internal settlements are restricted to provably same-node ledger moves.
+- A shared noffer cannot cause cross-store mis-routing of receipts or payments; ambiguity fails closed instead of last-write-wins.
+- The first relay subscription is atomic with its `#p` filters, so receipts cannot be lost to a subscription-setup race.
+
+### E2E Verification (live CLINK node)
+
+- `RequestInvoice` (kind 21001) verified end-to-end against the live node/relay (`wss://strfry.shock.network`): plugin requested 10 sats and received a valid signed BOLT11 (`lnbc100n…`) stored server-side. Earlier apparent plugin hangs fell inside a node flaky window (21:12–21:40) and were not reproduced.
+- `PayInvoice` (kind 21002) validation responses verified:
+  - no pointer → instant denial `{"res":"GFY","code":1}` (unauthorized, by design);
+  - pointer + over-budget 21-sat invoice → instant denial `{"res":"GFY","code":5,"error":"Invalid Amount","range":{"min":1,"max":21}}` (pointer budget cap — root cause of the v1.1.0 `autoPayError:"Invalid Amount"`);
+  - pointer + under-budget 10-sat invoice → passes the cap and enters the node's held/approval path (node stays silent; plugin times out by design).
+- **Known node-side limitation** — settlement of an under-cap debit depends on the node's approval/held flow; the plugin verifies everything it can (denial codes, crypto, filtering) and awaits the receipt. On the tested node, the pointer budget caps debits at 21 sats. This is node behavior, not a plugin defect.
+- Plugin enforces a server-side 10-sat minimum (`MinimumSats = 10`); smaller requests are rejected at `CreateInvoice` before any relay I/O.
+
+### Unit Tests
+
+- 92/92 tests passing (was 75 in v1.1.0 — new `ThirdReviewIntegrationTests` (17) + `NdebitTestBuilder`: real-nDebit round trip through `ClinkProtocol`, real-invoice identity/mandate, same-node internal-settlement proof, atomic first-filter `#p`, fail-closed shared-noffer resolution).
+
 ## v1.1.0
 
 ### What's Changed

@@ -2,6 +2,44 @@
 
 This page documents all security issues identified and fixed through the BTCPay Server plugin review process, organized by review round.
 
+## v1.2.0 — Reviewer Round 4 (5 findings)
+
+### Issues Found
+
+- **Real nDebit decoded as a noffer** — `ComputeRelays` always decoded the credential as a noffer. A genuine `ndebit1…` credential produced a wrong relay address, so the first real nDebit payment failed before any relay I/O. The nDebit path was effectively never exercised.
+- **OrderId trusted as invoice identity** — The merchant `OrderId` was treated as the invoice id. The plugin must resolve the *real* BTCPay invoice and authorize a payment mandate with the server-resolved buyer email, never a client-supplied `OrderId`/email.
+- **Preimage-less settlement from any node** — A NIP-44-decryptable `{"res":"ok"}` without a preimage was accepted as paid. With per-invoice ephemeral keys this is authenticated, but an internal (same-node) settlement should be provably same-node — accepting a preimage-less `ok` from a different node overstates what was proven.
+- **Receipt-race window on first subscription** — The receipt monitor's first subscription could open with `#p: []` before the fromPubs were applied, a window in which a fast receipt could be missed.
+- **Shared-noffer last-write-wins** — `StoreNofferRegistry` kept a single noffer→storeId; with multiple stores on one node the last writer won, letting one store's activity route to another.
+
+### Security Measures Implemented
+
+| Measure | Files | Description |
+|---------|-------|-------------|
+| HRP-aware credential decoding | `nostr/ClinkProtocol.cs` | `ComputeRelays` dispatches on the bech32 HRP: `ndebit1` → `DecodeNdebit`, otherwise → `DecodeNoffer`; `CreateRelayClient()` + protocol crypto/encoding seams overridable for real-path integration tests. |
+| Real invoice identity + mandate | `Services/ClinkLightningClient.cs`, `Services/NostrEventStore.cs` | `OrderId` parsed from the description and stored distinctly; `ResolveBtcpayInvoiceAsync` resolves the real invoice via a store-scoped `InvoiceQuery` (`StoreId`+`OrderId`); auto-pay requires a resolved invoice and uses its `BuyerEmail`; unresolved invoices fail closed. `GetByOrderId(storeId, orderId)` resolves newest-within-store; lazy per-store `BtcpayLink` binding. |
+| Same-node settlement proof | `Services/ClinkLightningClient.cs` | `IsSameNodeAsMerchant(noffer, ndebit)` must hold before a preimage-less `res:ok` is accepted as internal settlement; otherwise rejected with a warning. |
+| Atomic first-filter `#p` | `Services/ClinkReceiptMonitor.cs`, `nostr/NostrRelayClient.cs` | `RelaySession` takes initial fromPubs; the first subscription filter already carries the `#p` tags. |
+| Fail-closed noffer registry | `Services/StoreNofferRegistry.cs` | noffer→**set** of storeIds; ambiguity throws instead of last-write-wins. |
+
+### E2E Verification (live CLINK node)
+
+- `RequestInvoice` (kind 21001) verified end-to-end against the live node/relay (`wss://strfry.shock.network`): a plugin 10-sat request returned a valid signed BOLT11 (`lnbc100n…`) stored server-side. Earlier apparent plugin hangs fell inside a node flaky window (21:12–21:40) and were not reproduced.
+- `PayInvoice` (kind 21002) validation responses verified: no pointer → instant `{"res":"GFY","code":1}`; pointer + over-budget 21-sat → instant `{"res":"GFY","code":5,"error":"Invalid Amount","range":{"min":1,"max":21}}` (pointer budget cap, root cause of v1.1.0 `autoPayError:"Invalid Amount"`); pointer + under-budget 10-sat → passes cap and enters the node's held/approval path (node silent, plugin times out by design).
+- **Known node-side limitation** — settling an under-cap debit depends on the node's approval/held flow; the plugin verifies everything it can (denial codes, crypto, filtering) and awaits the receipt. On the tested node the pointer budget caps debits at 21 sats. Node behavior, not a plugin defect.
+- Plugin enforces a server-side 10-sat minimum (`MinimumSats = 10`); smaller requests are rejected at `CreateInvoice` before relay I/O.
+
+### Unit Tests Added
+
+| Test File | Tests | Purpose |
+|-----------|-------|---------|
+| `ThirdReviewIntegrationTests.cs` | 17 | Real-nDebit round trip through `ClinkProtocol` (decode, relays, kind-21002 via real relay); no-offer `RequestInvoice` path retained; invoice identity links the real BTCPay invoice (OrderId never the invoice id); buyer-email-authorized mandate; unresolved invoice fails closed; `GetByOrderId` newest-within-store; lazy `BtcpayLink` per store; same-node preimage-less `ok` accepted; different-node rejected; first filter contains initial fromPubs; shared noffer fails closed |
+| `NdebitTestBuilder.cs` | — | Builds checksum-valid `ndebit1…` credentials from a merchant pubkey + relay for real-path tests |
+
+**92/92 tests passing** (was 75 in v1.1.0).
+
+---
+
 ## v1.1.0 — Reviewer Round 3 (4 findings)
 
 ### Issues Found
@@ -208,6 +246,7 @@ This page documents all security issues identified and fixed through the BTCPay 
 | 5th fix | v1.0.8 | Relay URL validation, BOLT11 validation, input validation at entry points, expiry enforcement | 47/47 |
 | 6th fix | v1.0.9 | Global event store, server-issued invoice + verified settlement, session-bound nDebit, DNS SSRF, exact BOLT11 | 62/62 |
 | 7th fix | v1.1.0 | Persistent receipt subscriptions, internal settlement, background store resolution, store-scoped OrderIds, local QR | 75/75 |
+| 8th fix | v1.2.0 | Real nDebit decode, real-invoice identity + mandate, same-node settlement proof, atomic first-filter `#p`, fail-closed noffer registry | 92/92 |
 
 ## Key Security Principles Applied
 

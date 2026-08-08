@@ -127,21 +127,24 @@ All Nostr protocol components (secp256k1, NIP-44 encryption, WebSocket relay cli
 
 ### Unit Tests
 
-The test project `BTCPayServer.Plugins.Clink.Tests` contains 47 regression tests:
+The test project `BTCPayServer.Plugins.Clink.Tests` contains 92 regression tests:
 
 | Test File | Tests | Purpose |
 |-----------|-------|---------|
-| `RelayUrlValidatorTests.cs` | 11 | Relay URL validation — scheme, host, port, private IP blocking |
-| `Bolt11ValidationTests.cs` | 4 | BOLT11 format validation — invalid prefix, empty, nonsense, lowercase |
-| `NdebitIntegrationTests.cs` | 9 | TLV tag mapping (Tag 0/1/2/3), payload format, preimage SHA256, NdebitData optionality |
 | `Bech32DecoderTests.cs` | 6 | Bech32 format, CLINK offer/debit TLV parsing |
-| `Nip44Tests.cs` | 3 | NIP-44 v2 encrypt/decrypt round-trip |
-| `StoreIsolationTests.cs` | 1 | Store isolation — cross-store access prevention |
+| `Bolt11ValidationTests.cs` | 10 | BOLT11 validation — exact amount, wrong network, expiry boundaries, preimage verification |
+| `NdebitIntegrationTests.cs` | 9 | TLV tag mapping (Tag 0/1/2/3), payload format, preimage SHA256, NdebitData optionality |
+| `Nip44Tests.cs` | 8 | NIP-44 v2 encrypt/decrypt round-trip, conversation/message key derivation |
+| `PayCoreTests.cs` | 3 | PayCore regression — preimage verification, same-node internal settlement |
+| `RelayUrlValidatorTests.cs` | 18 | Relay URL validation — scheme, host, port, private IP blocking, DNS-resolving validation |
+| `SecondReviewIntegrationTests.cs` | 13 | Delayed receipts, internal settlement, background store resolution, cross-store OrderId isolation |
+| `StoreIsolationTests.cs` | 8 | Store isolation — cross-store access prevention, global vs scoped reads |
+| `ThirdReviewIntegrationTests.cs` | 17 | Real-nDebit round trip, real-invoice identity/mandate, same-node settlement proof, atomic first-filter `#p`, fail-closed shared noffer |
 
 Run them with:
 
 ```bash
-# Run all 47 tests
+# Run all 92 tests
 dotnet test src/BTCPayServer.Plugins.Clink.Tests
 
 # Run specific test categories
