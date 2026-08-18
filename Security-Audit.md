@@ -2,6 +2,32 @@
 
 This page documents all security issues identified and fixed through the BTCPay Server plugin review process, organized by review round.
 
+## v1.2.1 — Reviewer Round 5 (3 findings)
+
+### Issues Found
+
+- **OrderId used as invoice identity for mandate binding** — `ResolveBtcpayInvoiceAsync` resolved the BTCPay invoice via a `StoreId`+`OrderId` query. The OrderId is a merchant-chosen, non-unique string — it is never the invoice's internal id. A forged or colliding OrderId from the same store could authorize a payment mandate for the wrong buyer.
+- **Receipt gap between invoice discovery and relay resubscribe** — When a new invoice is created, the receipt monitor's relay subscription only updates on the next 30-second resubscribe tick. A fast payment arriving in that window could be missed.
+- **Preimage-less receipt accepted from external node** — A preimage-less `{"res":"ok"}` receipt was accepted as paid for any NIP-44-decryptable receipt. An internal settlement should only be provably same-node; accepting it from a different node overstates what was proven.
+
+### Security Measures Implemented
+
+| Measure | Files | Description |
+|---------|-------|-------------|
+| AsyncLocal mandate binding | `Services/ClinkLightningClient.cs`, `Payments/Lightning/LightningLikePaymentHandler.cs` | `CurrentBtcpayInvoiceId` AsyncLocal set by the invoice controller before `CreatePaymentPrompts`; `ResolveBtcpayInvoiceAsync` reads it and looks up the invoice via `InvoiceRepository.GetInvoice(id)`, verifying `StoreId` match. OrderId-based resolution removed entirely. |
+| Immediate resubscribe on new keys | `Services/ClinkReceiptMonitor.cs` | `RelaySession.Extend()` signals (`_newKeysAdded`) when new `#p` keys are added; `RunAsync()` checks the signal after the delay and resubscribes immediately instead of waiting for the 30-second tick. |
+| Preimage-less same-node gate | `Services/ClinkReceiptMonitor.cs` | Preimage-less `{"res":"ok"}` receipts are only accepted when the invoice's stored ndebit node matches the merchant noffer node (bech32 pubkey comparison). External-node preimage-less receipts are rejected. Preimage-bearing receipts are still verified by SHA256 regardless of node. |
+
+### Unit Tests Added
+
+| Test File | Tests | Purpose |
+|-----------|-------|---------|
+| `FourthReviewIntegrationTests.cs` | 9 | AsyncLocal-linked mandate (real BTCPay invoice id, never OrderId); absent AsyncLocal → no link, no auto-pay; buyer-email auto-pay via AsyncLocal; relay session Extend signal for immediate resubscribe; relay session new session has no signal; receipt preimage-less rejected when ndebit node differs; receipt preimage-less accepted when ndebit node matches; receipt preimage-less rejected when no ndebit stored; receipt with preimage accepted regardless of ndebit node |
+
+**101/101 tests passing** (was 92 in v1.2.0).
+
+---
+
 ## v1.2.0 — Reviewer Round 4 (5 findings)
 
 ### Issues Found
@@ -247,6 +273,7 @@ This page documents all security issues identified and fixed through the BTCPay 
 | 6th fix | v1.0.9 | Global event store, server-issued invoice + verified settlement, session-bound nDebit, DNS SSRF, exact BOLT11 | 62/62 |
 | 7th fix | v1.1.0 | Persistent receipt subscriptions, internal settlement, background store resolution, store-scoped OrderIds, local QR | 75/75 |
 | 8th fix | v1.2.0 | Real nDebit decode, real-invoice identity + mandate, same-node settlement proof, atomic first-filter `#p`, fail-closed noffer registry | 92/92 |
+| 9th fix | v1.2.1 | AsyncLocal mandate binding, immediate resubscribe on new keys, preimage-less same-node gate in receipt monitor | 101/101 |
 
 ## Key Security Principles Applied
 

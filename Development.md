@@ -127,7 +127,7 @@ All Nostr protocol components (secp256k1, NIP-44 encryption, WebSocket relay cli
 
 ### Unit Tests
 
-The test project `BTCPayServer.Plugins.Clink.Tests` contains 92 regression tests:
+The test project `BTCPayServer.Plugins.Clink.Tests` contains 101 regression tests:
 
 | Test File | Tests | Purpose |
 |-----------|-------|---------|
@@ -140,11 +140,12 @@ The test project `BTCPayServer.Plugins.Clink.Tests` contains 92 regression tests
 | `SecondReviewIntegrationTests.cs` | 13 | Delayed receipts, internal settlement, background store resolution, cross-store OrderId isolation |
 | `StoreIsolationTests.cs` | 8 | Store isolation — cross-store access prevention, global vs scoped reads |
 | `ThirdReviewIntegrationTests.cs` | 17 | Real-nDebit round trip, real-invoice identity/mandate, same-node settlement proof, atomic first-filter `#p`, fail-closed shared noffer |
+| `FourthReviewIntegrationTests.cs` | 9 | AsyncLocal mandate binding, absent-AsyncLocal fail-closed, relay session immediate resubscribe, receipt monitor preimage-less same-node gate |
 
 Run them with:
 
 ```bash
-# Run all 92 tests
+# Run all 101 tests
 dotnet test src/BTCPayServer.Plugins.Clink.Tests
 
 # Run specific test categories

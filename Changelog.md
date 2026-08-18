@@ -1,5 +1,23 @@
 # Changelog
 
+## v1.2.1
+
+### What's Changed
+
+- **AsyncLocal mandate binding** — `ResolveBtcpayInvoiceAsync` no longer queries by OrderId. The invoice controller sets `LightningLikePaymentHandler.CurrentBtcpayInvoiceId` (an `AsyncLocal<string>`) before calling `CreatePaymentPrompts`. The resolution method reads the AsyncLocal and looks up the invoice via `InvoiceRepository.GetInvoice(id)`, verifying `StoreId` match. The OrderId is still stored in event data for the controller's lazy `BtcpayLink` binding, but mandate auto-pay never depends on it.
+- **Relay session immediate resubscribe** — `RelaySession.Extend()` now signals (`_newKeysAdded`) when a genuinely new `#p` key is added to the filter. `RunAsync()` checks this signal after the delay and resubscribes immediately — a fast payment after a new invoice is discovered is captured without waiting for the 30-second tick.
+- **Preimage-less same-node gate in receipt monitor** — `ClinkReceiptMonitor` now requires `NdebitRegistry` and checks `IsSameNode(noffer, storeNdebit)` before accepting a preimage-less `{"res":"ok"}` as internal settlement. A preimage-less receipt from a different node is rejected with a warning. Preimage-bearing receipts are still verified by SHA256 regardless of node.
+
+### Security
+
+- Mandate binding is tied to the actual BTCPay invoice via AsyncLocal server-owned context, never to the merchant OrderId.
+- Receipt monitoring covers the gap between new invoice discovery and relay resubscribe via immediate resubscribe signaling.
+- Preimage-less internal settlements are restricted to the merchant's own node — external nodes cannot credit invoices.
+
+### Unit Tests
+
+- 101/101 tests passing (was 92 in v1.2.0 — new `FourthReviewIntegrationTests` (9): AsyncLocal-linked mandate, absent AsyncLocal fail-closed, buyer-email auto-pay via AsyncLocal, relay session immediate resubscribe signal, receipt monitor preimage-less same-node gate (4 cases)).
+
 ## v1.2.0
 
 ### What's Changed
