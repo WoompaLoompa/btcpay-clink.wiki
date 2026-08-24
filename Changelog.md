@@ -1,5 +1,23 @@
 # Changelog
 
+## v1.2.3
+
+### What's Changed
+
+- **BuyerEmail-based mandate auto-pay removed from CreateInvoice** — `CreateInvoice` no longer auto-pays invoices via the resolved BTCPay invoice's `BuyerEmail`. `EmailNdebitStore` removed from `ClinkLightningClient` and `ClinkConnectionStringHandler` (attack surface eliminated). Mandate auto-pay is only authorized server-side via the `StoreNdebit` endpoint (portal session or store admin auth), never by BuyerEmail or OrderId alone.
+- **Receipt monitor ndebit identifier mismatch fixed** — Added `BtcpayInvoiceId` property to `NostrEventData`, populated by `LinkBtcpayInvoice`. `ClinkReceiptMonitor.HandleReceiptForFromPubAsync` now uses `data.BtcpayInvoiceId` for `NdebitRegistry` lookup instead of the plugin invoice GUID, which never matched the key used by the `StoreNdebit` controller endpoint.
+- **Immediate receipt coverage on invoice creation** — Added `NotifyNewInvoice(relay, fromPub)` to `ClinkReceiptMonitor`, called immediately in `CreateInvoice` after storing event data. Eliminates the 15-second reconciliation gap during which a fast payment would miss the receipt.
+
+### Security
+
+- BuyerEmail is metadata, not authorization: OrderId is non-unique and a forged or colliding OrderId from the same store could authorize a payment mandate for the wrong buyer. Auto-pay now requires server-side portal session or store admin auth via `StoreNdebit`.
+- NdebitRegistry identifier consistency: receipt monitor now resolves the BTCPay invoice ID from `NostrEventData.BtcpayInvoiceId` rather than using the plugin invoice GUID.
+- New invoice keys are covered by the persistent receipt subscription before the invoice is returned to the caller.
+
+### Unit Tests
+
+- 110/110 tests passing (was 101 in v1.2.2): 3 new tests (`ReceiptMonitor_Uses_BtcpayInvoiceId_For_Ndebit_Lookup`, `ReceiptMonitor_Rejects_When_BtcpayInvoiceId_Mismatch`, `NotifyNewInvoice_Immediately_Covers_FromPub`), 3 mandate auto-pay tests rewritten to verify `CreateInvoice` never auto-pays, 3 preimage-less receipt tests fixed for consistent identifiers.
+
 ## v1.2.1
 
 ### What's Changed
