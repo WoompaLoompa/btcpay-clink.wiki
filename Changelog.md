@@ -1,22 +1,41 @@
 # Changelog
 
-## v1.2.3
+## v1.2.5
 
 ### What's Changed
 
-- **BuyerEmail-based mandate auto-pay removed from CreateInvoice** — `CreateInvoice` no longer auto-pays invoices via the resolved BTCPay invoice's `BuyerEmail`. `EmailNdebitStore` removed from `ClinkLightningClient` and `ClinkConnectionStringHandler` (attack surface eliminated). Mandate auto-pay is only authorized server-side via the `StoreNdebit` endpoint (portal session or store admin auth), never by BuyerEmail or OrderId alone.
-- **Receipt monitor ndebit identifier mismatch fixed** — Added `BtcpayInvoiceId` property to `NostrEventData`, populated by `LinkBtcpayInvoice`. `ClinkReceiptMonitor.HandleReceiptForFromPubAsync` now uses `data.BtcpayInvoiceId` for `NdebitRegistry` lookup instead of the plugin invoice GUID, which never matched the key used by the `StoreNdebit` controller endpoint.
-- **Immediate receipt coverage on invoice creation** — Added `NotifyNewInvoice(relay, fromPub)` to `ClinkReceiptMonitor`, called immediately in `CreateInvoice` after storing event data. Eliminates the 15-second reconciliation gap during which a fast payment would miss the receipt.
+- **Same-node settlement gate restored for `StoreNdebit`** — A preimage-less `{"res":"ok"}` is again only accepted as an internal (same-node ledger) settlement when the node that answered provably matches the merchant's node. `PayInvoiceAsync` encrypts to the node pubkey embedded in the CUSTOMER-SUPPLIED nDebit, not to the merchant's noffer node — so NIP-44 there authenticates the nDebit node, not the merchant. A customer-controlled or defective node could acknowledge the request without paying the merchant. New internal helper `IsSameNodeAsMerchant(noffer, ndebit)` decodes both node pubkeys; `StoreNdebit` rejects a preimage-less `ok` from a non-matching node with `{"error":"Preimage required - the nDebit node is not the merchant node"}` and does not mark the invoice paid.
+- **Receipt coverage is ACTIVE, not just queued** — `RelaySession` now tracks `_activePubs` (the keys in the currently-open subscription filter) separately from the desired `_fromPubs` set. `EnsureCoveredAsync(keys)` completes only once all keys are in the ACTIVE filter. `NotifyNewInvoiceAsync` on an existing session delegates to `EnsureCoveredAsync`, so an invoice is never returned while its receipt key is only queued for a later resubscribe.
+- **Readiness resets on disconnect** — `RelaySession.RunAsync` `finally` resets `IsSubscribed=false` and clears `_activePubs` when the connection drops. A new invoice created during the reconnect window waits (via `EnsureCoveredAsync`) until a live subscription covering its key is re-established on reconnect, rather than being satisfied by a stale subscription.
+- **Fail-fast on teardown** — `RelaySession.Stop()` fails any pending coverage waiters with cancellation so `CreateInvoice` surfaces teardown rather than hanging.
+- **Test seam** — `ClinkReceiptMonitor` and `RelaySession` accept a `Func<NostrRelayClient>` factory; `NostrRelayClient` methods are virtual so integration tests can drive a fake relay.
 
 ### Security
 
-- BuyerEmail is metadata, not authorization: OrderId is non-unique and a forged or colliding OrderId from the same store could authorize a payment mandate for the wrong buyer. Auto-pay now requires server-side portal session or store admin auth via `StoreNdebit`.
-- NdebitRegistry identifier consistency: receipt monitor now resolves the BTCPay invoice ID from `NostrEventData.BtcpayInvoiceId` rather than using the plugin invoice GUID.
-- New invoice keys are covered by the persistent receipt subscription before the invoice is returned to the caller.
+- A customer-supplied nDebit that answers with a preimage-less `{"res":"ok"}` from a foreign/defective node can no longer credit the invoice — a real BOLT11 preimage is required unless the node provably matches the merchant's node.
+- Subscription readiness now reflects a live, key-covering connection, and resets on disconnect, so a BOLT11 is only returned once its receipt key is in the ACTIVE filter.
 
 ### Unit Tests
 
-- 110/110 tests passing (was 101 in v1.2.2): 3 new tests (`ReceiptMonitor_Uses_BtcpayInvoiceId_For_Ndebit_Lookup`, `ReceiptMonitor_Rejects_When_BtcpayInvoiceId_Mismatch`, `NotifyNewInvoice_Immediately_Covers_FromPub`), 3 mandate auto-pay tests rewritten to verify `CreateInvoice` never auto-pays, 3 preimage-less receipt tests fixed for consistent identifiers.
+- 115/115 tests passing — new `FifthReviewIntegrationTests` (5 tests: same-node gate accepts matching node / rejects foreign node / rejects null credentials; receipt coverage blocks until key enters the ACTIVE filter for both new and existing sessions).
+
+## v1.2.4
+
+### What's Changed
+
+- **OrderId binding overwrite removed** — `ResolveBtcpayInvoiceAsync` removed from `CreateInvoice` entirely. OrderId-based resolution during invoice creation is eliminated — two invoices with the same OrderId from a public POS no longer overwrite each other's mandate binding. Added `PluginInvoiceId` field to `NdebitStoreRequest`; `EnsureBtcpayLinkAsync` now accepts an optional `pluginInvoiceId` for direct GUID lookup. `StoreNdebit` provides the plugin invoice GUID for direct resolution.
+- **nDebit-less internal settlement accepted** — Removed nDebit same-node checks from `HandleReceiptForFromPubAsync`, `PayCore`, and `StoreNdebit` preimage-less paths. A preimage-less `{"res":"ok"}` receipt is accepted without requiring an nDebit to be bound — NIP-44 decryption with the invoice's ephemeral key already proves receipt came from the merchant node. `NdebitRegistry` dependency removed from `ClinkReceiptMonitor`.
+- **Receipt coverage blocks invoice return** — `NotifyNewInvoiceAsync` now awaits relay subscription establishment via the new `IsSubscribed` property and `OnFirstSubscribe` event on `RelaySession`. `CreateInvoice` awaits `NotifyNewInvoiceAsync` before returning BOLT11 — invoice keys are covered before the payment request is exposed.
+
+### Security
+
+- OrderId is metadata, not an invoice identifier: `CreateInvoice` no longer resolves BTCPay invoices by OrderId, eliminating the root cause of wrong mandate bindings.
+- Preimage-less internal settlements no longer depend on nDebit binding state — NIP-44 decryption with invoice ephemeral key is sufficient proof.
+- Receipt subscription is confirmed active before the BOLT11 is returned to the caller — no fire-and-forget.
+
+### Unit Tests
+
+- 110/110 tests passing: all test files updated for `CreateInvoice` no longer resolving invoices, nDebit-less settlement accepted, and `NotifyNewInvoiceAsync` awaiting subscription establishment.
 
 ## v1.2.1
 
